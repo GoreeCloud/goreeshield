@@ -49,7 +49,7 @@ A unit test, a reviewable draft, a README, or a passing CI check does not establ
 
 ## Governance and integration
 
-GoreeShield is one of GoreeCloud's [five Mandatory Integrated Platform Systems (MIPS)](https://github.com/GoreeCloud/MIPS). Applicable GoreeCloud products must assess and verify their GoreeShield integration, or document a defensible non-applicability rationale, before satisfying the MIPS prerequisite for **Anchor** release eligibility.
+GoreeShield is one of GoreeCloud's [five Mandatory Integrated Platform Systems (MIPS)](https://drive.google.com/file/d/1mzBTnWag2ca8wsRg9uHl4IXOkjkoTT9o/view). Applicable GoreeCloud products must assess and verify their GoreeShield integration, or document a defensible non-applicability rationale, before satisfying the MIPS prerequisite for **Anchor** release eligibility.
 
 The governing requirements and documentation authority reside in the authorized GoreeCloud Google Drive records. This repository is the GoreeShield product source; proposals here are not proof of deployed capabilities or automatically approved platform contracts.
 
