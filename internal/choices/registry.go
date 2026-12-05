@@ -16,6 +16,16 @@ type Purpose struct {
 
 var declaredPurposes = []Purpose{
 	{
+		ID:            "demo-containers-native-observation",
+		Name:          "Demonstration native container session observation",
+		Notice:        "Allow a synthetic local-only check of optional aggregate session counts. This prototype does not connect to a Containers host or collect workload data.",
+		Data:          "Synthetic expected, running and stopped counts only",
+		Recipient:     "Local development management fixture only",
+		Retention:     "No observation data retained or exported",
+		NoticeVersion: "1",
+	},
+
+	{
 		ID:            "demo-local-metrics",
 		Name:          "Demonstration local metrics",
 		Notice:        "Allow a synthetic local-only metrics example. This prototype does not collect or transmit metrics.",
