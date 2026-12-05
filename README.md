@@ -1,5 +1,7 @@
 # GoreeShield
 
+**Know what you share. Choose what stays private.**
+
 **GoreeCloud's privacy controls, privacy protection, and data-governance platform.**
 
 > **Status:** Founder-designated privacy platform and one of the five Mandatory Integrated Platform Systems (MIPS). This README defines the intended product responsibilities, not implemented features. Working privacy controls, integrations, and production deployment have not yet been independently verified.
