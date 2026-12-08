@@ -48,16 +48,16 @@ type Gate struct {
 // check. Call again before disclosure; a successful check alone does not
 // close a subsequent revocation race or authorize remote processing.
 func (g Gate) Check(ctx context.Context, credential string, r Request) error {
-	return g.check(ctx, credential, r, "native-session", "", Purpose, Scope, Notice, Recipient, Retention, Data)
+	return g.check(ctx, credential, r, "native-session", "", Purpose, Scope, Notice, Recipient, Retention, Data, func() error { return ctx.Err() })
 }
 
 // CheckCatalog reuses the same tenant and revision gate for one distinct
 // fictional catalog status purpose. It does not permit catalog retrieval.
 func (g Gate) CheckCatalog(ctx context.Context, credential string, r Request) error {
-	return g.check(ctx, credential, r, "catalog-status", CatalogResource, CatalogPurpose, CatalogScope, CatalogNotice, CatalogRecipient, CatalogRetention, CatalogData)
+	return g.check(ctx, credential, r, "catalog-status", CatalogResource, CatalogPurpose, CatalogScope, CatalogNotice, CatalogRecipient, CatalogRetention, CatalogData, func() error { return ctx.Err() })
 }
 
-func (g Gate) check(ctx context.Context, credential string, r Request, kind, resource, purpose, scope, notice, recipient, retention, data string) error {
+func (g Gate) check(ctx context.Context, credential string, r Request, kind, resource, purpose, scope, notice, recipient, retention, data string, action func() error) error {
 	if ctx == nil || ctx.Err() != nil || r.Kind != kind || (resource != "" && r.Resource != resource) ||
 		!identifier.MatchString(r.Host) || !identifier.MatchString(r.Resource) ||
 		!identifier.MatchString(r.RequestID) || r.Purpose != purpose || r.Notice != notice ||
@@ -71,7 +71,7 @@ func (g Gate) check(ctx context.Context, credential string, r Request, kind, res
 	if err != nil {
 		return ErrDenied
 	}
-	allowed, err := store.WithMatchingRevision(purpose, notice, r.Revision, func() error { return ctx.Err() })
+	allowed, err := store.WithMatchingRevision(purpose, notice, r.Revision, action)
 	if err != nil || !allowed || ctx.Err() != nil {
 		return ErrDenied
 	}
