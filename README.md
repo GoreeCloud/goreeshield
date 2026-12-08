@@ -4,7 +4,7 @@
 
 **GoreeCloud's privacy controls, privacy protection, and data-governance platform.**
 
-> **Status:** Founder-designated privacy platform and one of the five Mandatory Integrated Platform Systems (MIPS). This README defines the intended product responsibilities, not implemented features. Working privacy controls, integrations, and production deployment have not yet been independently verified.
+> **Status:** Founder-designated privacy platform and one of the six Mandatory Integrated Platform Systems (MIPS). This README defines the intended product responsibilities, not implemented features. Working privacy controls, integrations, and production deployment have not yet been independently verified.
 
 ## Purpose
 
@@ -51,9 +51,9 @@ A unit test, a reviewable draft, a README, or a passing CI check does not establ
 
 ## Governance and integration
 
-GoreeShield is one of GoreeCloud's [five Mandatory Integrated Platform Systems (MIPS)](https://drive.google.com/file/d/1mzBTnWag2ca8wsRg9uHl4IXOkjkoTT9o/view). Applicable GoreeCloud products must assess and verify their GoreeShield integration, or document a defensible non-applicability rationale, before satisfying the MIPS prerequisite for **Anchor** release eligibility.
+GoreeShield is one of GoreeCloud's six Mandatory Integrated Platform Systems (MIPS): GoreeCloud UI, GoreeCloud Mesh, GoreeCloud Identity, Open Sync, Wardveil and GoreeShield. Open Sync joined the mandatory roster on December 8, 2026. Its applicable application-state synchronization must respect consent, minimization, revocation and retention boundaries; it does not replace GoreeShield's privacy authority. Applicable GoreeCloud products must assess and verify their GoreeShield integration, or document a defensible non-applicability rationale, before satisfying the MIPS prerequisite for **Anchor** release eligibility.
 
-The governing requirements and documentation authority reside in the authorized GoreeCloud Google Drive records. This repository is the GoreeShield product source; proposals here are not proof of deployed capabilities or automatically approved platform contracts.
+The governing requirements and documentation authority reside in the authorized GoreeCloud OpenCloud records. This repository is the GoreeShield product source; proposals here are not proof of deployed capabilities or automatically approved platform contracts.
 
 ## Verification standard
 
