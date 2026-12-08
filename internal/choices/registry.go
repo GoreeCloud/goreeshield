@@ -16,6 +16,15 @@ type Purpose struct {
 
 var declaredPurposes = []Purpose{
 	{
+		ID:            "synthetic-catalog-status-qualification",
+		Name:          "Demonstration command catalog status",
+		Notice:        "Allow a synthetic local-only status check of a fictional command catalog. This prototype never reads the real catalog or discloses command text.",
+		Data:          "Fictional status only; no actual command text or personal information",
+		Recipient:     "Local development Mesh fixture only",
+		Retention:     "No raw response retained or exported",
+		NoticeVersion: "1",
+	},
+	{
 		ID:            "demo-containers-native-observation",
 		Name:          "Demonstration native container session observation",
 		Notice:        "Allow a synthetic local-only check of optional aggregate session counts. This prototype does not connect to a Containers host or collect workload data.",
