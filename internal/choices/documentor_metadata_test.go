@@ -24,7 +24,7 @@ func TestDocumentorMetadataPurposeIsolation(t *testing.T) {
 	}
 	for _, v := range []struct {
 		notice string
-		ack bool
+		ack    bool
 	}{{"0", true}, {"1", false}} {
 		if err := s.Grant(purpose, v.notice, v.ack, now); err == nil {
 			t.Fatal("invalid acknowledgement accepted")
