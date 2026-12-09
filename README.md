@@ -1,5 +1,8 @@
 # GoreeShield
 
+**Internal document revision:** rev.1 (first controlled baseline)  
+**Last edited:** 2026-12-09T09:39:32-06:00
+
 **GoreeShield** is GoreeCloud's proposed privacy platform for its self-hosted ecosystem. Its mission is to help people understand, govern, and verify how their personal information is collected, used, shared, retained, and deleted.
 
 > **Status:** Early engineering proof of concept on the Linux feature branch. Synthetic local Choices functionality, a read-only Unix socket service, and automated tests exist. This is **not** a production service, a complete native app, a released platform, a live GoreeCloud integration, or evidence of legal compliance.
@@ -144,3 +147,6 @@ The `feat/challenged-source-head-verification` branch defines a verification-onl
 ## Private Linux source-head process fixture
 
 The `feat/unix-source-head-provider-fixture` branch adds a **Linux Unix-domain socket transport** for the signed source-head contract and tests it against a separate short-lived Linux process holding an ephemeral Ed25519 test key. A private socket path, configured peer UID and Linux `SO_PEERCRED` are checked before accepting any head response, and the existing verifier must still validate the signature, fresh challenge, scope, journal and sequence. This is not a production daemon or an independently trusted real GoreeCloud source provider. See [source-head process boundary](docs/linux-source-head-process-boundary.md).
+
+
+[Instance-bound Choices fixture](docs/instance-bound-consent.md) — separate synthetic consent namespaces and exact verified instance binding; no real processing or automatic legacy migration.
