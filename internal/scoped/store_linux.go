@@ -85,3 +85,17 @@ func (d Directory) Store(tenant, subject string) (choices.Store, error) {
 	name := "scope-" + hex.EncodeToString(digest[:]) + ".json"
 	return choices.Store{Path: filepath.Join(d.Root, name)}, nil
 }
+
+// StoreInstance deliberately has a different domain and filename prefix from
+// legacy tenant/subject stores. Never import or reinterpret legacy consent.
+func (d Directory) StoreInstance(instance, tenant, subject string) (choices.Store, error) {
+	if !validateID(instance) || !validateID(tenant) || !validateID(subject) {
+		return choices.Store{}, ErrInvalidScope
+	}
+	if err := d.checkRoot(); err != nil {
+		return choices.Store{}, err
+	}
+	digest := sha256.Sum256([]byte("goreeshield-synthetic-instance-v1\x00" + instance + "\x00" + tenant + "\x00" + subject))
+	name := "instance-" + hex.EncodeToString(digest[:]) + ".json"
+	return choices.Store{Path: filepath.Join(d.Root, name)}, nil
+}
