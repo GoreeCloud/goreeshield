@@ -83,6 +83,10 @@ func TestScopeRejectsBadIDsAndUnsafeDirectory(t *testing.T) {
 	if err := os.Mkdir(open, 0755); err != nil {
 		t.Fatal(err)
 	}
+	// Make the disposable negative fixture independent of the process umask.
+	if err := os.Chmod(open, 0755); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := (Directory{Root: open}).Store("tenant-one", "subject-one"); err == nil {
 		t.Fatal("world-readable root was accepted")
 	}
