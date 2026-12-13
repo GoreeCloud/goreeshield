@@ -1,46 +1,70 @@
 # GoreeShield
 
-**GoreeShield** is GoreeCloud's proposed privacy platform for its self-hosted ecosystem. Its mission is to help people understand, govern, and verify how their personal information is collected, used, shared, retained, and deleted.
+**Know what you share. Choose what stays private.**
 
-> **Status:** Planning and repository foundation only. No feature, API, native app, security property, legal compliance, or deployment is yet verified.
+**GoreeCloud's privacy controls, privacy protection, and data-governance platform.**
 
-## Proposed feature families
+> **Status:** Founder-designated privacy platform and one of the six Mandatory Integrated Platform Systems (MIPS). This README defines the intended product responsibilities, not implemented features. Working privacy controls, integrations, and production deployment have not yet been independently verified.
 
-| Family | Purpose |
+## Purpose
+
+GoreeShield is intended to help people understand, limit, and control how their personal information is collected, processed, stored, retained, accessed, and shared across GoreeCloud applications and authorized integrations.
+
+Its focus is **privacy**, not cybersecurity. Privacy-by-default practices and meaningful user choice should guide its design. A service must continue to meet applicable privacy requirements even if GoreeShield is unavailable or has not yet been integrated.
+
+## Intended capabilities
+
+The following are **areas for product design and validation**, not claims of completed functionality or final API contracts:
+
+- **Privacy preferences and controls:** Clear, granular choices about optional data collection, processing, visibility, and sharing.
+- **Consent and transparency:** Understandable privacy notices, consent records where appropriate, withdrawal controls, and explainable privacy decisions.
+- **Data minimization and purpose limitation:** Collect and use only data needed for a specified, authorized purpose.
+- **Tracking and third-party data controls:** Give users appropriate visibility and choices concerning analytics, trackers, third-party disclosures, and connected services.
+- **Retention and lifecycle controls:** Support defined retention periods and governed deletion, export, and portability workflows through data-owning services.
+- **Sharing and disclosure management:** Control which recipients, services, or integrations can receive particular categories of personal information.
+- **Privacy policy coordination:** Provide well-defined privacy rules and decision interfaces for participating products, while those products remain responsible for enforcing their own data handling.
+- **Privacy accountability:** Provide proportionate, privacy-preserving records of consent, processing purposes, data flows, and policy decisions without excessive logging of sensitive content.
+
+These capabilities require individual requirements, ownership decisions, accessible user experiences, tests, and evidence before being described as implemented.
+
+## Responsibility boundaries
+
+| Platform | Distinct responsibility |
 | --- | --- |
-| **GoreeShield Center** | Central privacy experience and status |
-| **GoreeShield Choices** | Granular opt-in, preferences, withdrawal, and consent receipts |
-| **GoreeShield Lens** | Processing inventory, purposes, recipients, and data-flow visibility |
-| **GoreeShield Boundary** | Optional integrations, permissions, and sharing controls |
-| **GoreeShield Rights** | Data access, correction, portability, and erasure requests |
-| **GoreeShield Lifecycle** | Minimization, retention, holds, and verified deletion |
-| **GoreeShield Veil** | Optional tracking protection where native platform capabilities permit |
-| **GoreeShield Family** | Privacy-respecting household controls, without covert monitoring |
+| **GoreeShield** | Privacy controls, privacy preferences, consent, data minimization, retention, disclosure, and personal-data governance |
+| **Wardveil** | Cybersecurity, threat detection, malware and vulnerability scanning, network/application defense, security monitoring, and incident response |
+| **GoreeCloud Identity** | Identity, authentication, and identity-related integration |
+| **GoreeCloud Mesh** | Authorized interoperability, API/MCP connections, data exchange, and orchestration; it must respect applicable privacy controls |
+| **GoreeCloud UI** | Shared design system and accessible interaction patterns |
 
-Family names are proposals, not confirmed independent products.
+GoreeShield **does not own general cybersecurity or protective threat-defense functions**. Those belong to Wardveil. Security safeguards remain important to privacy, but that overlap does not make GoreeShield a malware scanner, firewall, intrusion detection system, or incident-response service.
 
-## Boundaries
+GoreeShield also does not replace each application's duty to protect data, implement its own authorized operations, or honor user preferences. It may coordinate privacy decisions through approved interfaces when those are specified and verified.
 
-- GoreeShield owns privacy choices and data-governance coordination.
-- **Wardveil** owns malware, threats, vulnerabilities, security monitoring, and incident response.
-- **GoreeCloud Vault** owns passwords, credentials, keys, and secrets.
-- **GoreeCloud Identity** owns identity, authentication, and SSO.
-- **GoreeCloud UI (GC UI)** is GoreeCloud's approved design authority.
+## Current engineering status and release boundary
 
-GoreeShield should integrate through least-privilege, versioned interfaces, not duplicate these systems.
+The protected `main` branch contains GoreeShield product and governance documentation, **not the implementation of a running privacy service**. The Linux-local, synthetic **Choices** implementation remains under dependency-ordered review in draft pull requests. The current [owner-held state hardening draft #44](https://github.com/GoreeCloud/goreeshield/pull/44) is stacked on [state-validation redaction draft #41](https://github.com/GoreeCloud/goreeshield/pull/41); neither is a released deployment. Their prototype tests are useful code evidence, not evidence that GoreeShield is actively enforcing privacy choices for other products.
 
-## Design commitments
+Promotion must preserve **GoreeShield's privacy responsibility**, distinct from Wardveil cybersecurity. Review each dependent draft and its exact-head CI before merging. Verify, on an authorized target, authenticated tenant/subject binding, default-deny purpose-specific consent, withdrawal reaching each source-owning processor, privacy-minimized outcome receipts, strict file ownership and path-race controls, corruption and rollback detection, operational recovery, and controlled integration with GoreeCloud Identity and Mesh. Maintain the [privacy architecture issue #3](https://github.com/GoreeCloud/goreeshield/issues/3), [native MVP issue #4](https://github.com/GoreeCloud/goreeshield/issues/4), and [Choices issue #5](https://github.com/GoreeCloud/goreeshield/issues/5) until their individual acceptance criteria are independently verified.
 
-Privacy-invasive optional features start **off** until the user knowingly opts in. Choices must be granular, reversible, and reflected in actual processing. Data stays with its owning product where possible. Do not collect raw personal payloads centrally by default. Verify actual outcomes before reporting access, correction, or deletion complete.
+A unit test, a reviewable draft, a README, or a passing CI check does not establish real personal-information processing, production protection, an installed native application, a released service, or completed user privacy rights.
 
-The planned server and apps must be genuinely native to each declared target operating system; browser wrappers are not native deliverables. Claims of support require target-specific evidence.
+## Governance and integration
 
-## Planning documents
+GoreeShield is one of GoreeCloud's six Mandatory Integrated Platform Systems (MIPS): GoreeCloud UI, GoreeCloud Mesh, GoreeCloud Identity, Open Sync, Wardveil and GoreeShield. Open Sync joined the mandatory roster on December 8, 2026. Its applicable application-state synchronization must respect consent, minimization, revocation and retention boundaries; it does not replace GoreeShield's privacy authority. Applicable GoreeCloud products must assess and verify their GoreeShield integration, or document a defensible non-applicability rationale, before satisfying the MIPS prerequisite for **Anchor** release eligibility.
 
-- [Vision and scope](docs/vision.md)
-- [Feature families](docs/feature-families.md)
-- [Technical architecture](docs/architecture.md)
-- [Privacy requirements](docs/privacy-model.md)
-- [Roadmap](docs/roadmap.md)
+The governing requirements and documentation authority reside in the authorized GoreeCloud OpenCloud records. This repository is the GoreeShield product source; proposals here are not proof of deployed capabilities or automatically approved platform contracts.
 
-This **public** repository must not contain credentials, private keys, production data, private infrastructure details, or private incident information. Project planning documents are not a substitute for GoreeCloud's authoritative governance. Licensing and first supported platforms are to be decided before implementation.
+## Development planning documents
+
+The [original foundation vision](docs/vision.md), [feature-family exploration](docs/feature-families.md), [architecture](docs/architecture.md), [privacy requirements](docs/privacy-model.md), and [roadmap](docs/roadmap.md) are historical October 25 design drafts. They are retained as provenance, not current approval or evidence of implemented capabilities. Current governance, licensing, the six-platform MIPS roster, and the [promotion gates](docs/promotion-gates.md) take precedence. The current planned modules are Privacy Center, Choices, Exposure, Tracker Defense, Footprint, Disclosure, Receipts, Lifecycle, and Privacy Intelligence. These are development areas, not separate products or deployed features. Keep the existing implementation chain under dependency-ordered review.
+
+## Verification standard
+
+Before claiming a privacy capability is functional, verify its implementation and representative behavior, including correct allowed/denied data flows, consent and preference changes, service-side enforcement, failure handling, accessibility, and appropriate privacy-preserving audit evidence.
+
+Do not treat a README, mock UI, placeholder API, or future integration plan as an operational privacy feature.
+
+## License
+
+The GoreeCloud-controlled source and documentation currently contained in this repository are provided under the [Apache License, Version 2.0](LICENSE). The existing `main` branch currently contains product and engineering documentation, not an operational privacy service; experimental Choices code in separate unmerged pull requests is subject to independent dependency, provenance, contributor-rights and acceptance review before incorporation. Any future third-party code, licensed content, data, icons, fonts or dependencies retain their separate applicable licenses and notices.
