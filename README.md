@@ -1,8 +1,10 @@
 # GoreeShield
 
+**Know what you share. Choose what stays private.**
+
 **GoreeCloud's privacy controls, privacy protection, and data-governance platform.**
 
-> **Status:** Founder-designated privacy platform and one of the five Mandatory Integrated Platform Systems (MIPS). This README defines the intended product responsibilities, not implemented features. Working privacy controls, integrations, and production deployment have not yet been independently verified.
+> **Status:** Founder-designated privacy platform and one of the six Mandatory Integrated Platform Systems (MIPS). This README defines the intended product responsibilities, not implemented features. Working privacy controls, integrations, and production deployment have not yet been independently verified.
 
 ## Purpose
 
@@ -39,20 +41,30 @@ GoreeShield **does not own general cybersecurity or protective threat-defense fu
 
 GoreeShield also does not replace each application's duty to protect data, implement its own authorized operations, or honor user preferences. It may coordinate privacy decisions through approved interfaces when those are specified and verified.
 
-## Development checkpoint — November 6, 2026
+## Current engineering status and release boundary
 
-GoreeShield's **experimental, Linux-local privacy Choices implementation is being developed in draft pull requests**, not on this repository's default branch. [Draft PR #6](https://github.com/GoreeCloud/goreeshield/pull/6) begins a synthetic purpose and consent proof of concept; [draft PR #30](https://github.com/GoreeCloud/goreeshield/pull/30) adds a fail-closed regression for unsupported state schemas on top of preceding draft work. PR #30 targets another feature branch, not `main`. Its head's **Linux prototype checks** reported success when inspected on November 6, 2026, but that check is not end-to-end or release acceptance.
+The protected `main` branch contains GoreeShield product and governance documentation, **not the implementation of a running privacy service**. The Linux-local, synthetic **Choices** implementation remains under dependency-ordered review in draft pull requests. The current [owner-held state hardening draft #44](https://github.com/GoreeCloud/goreeshield/pull/44) is stacked on [state-validation redaction draft #41](https://github.com/GoreeCloud/goreeshield/pull/41); neither is a released deployment. Their prototype tests are useful code evidence, not evidence that GoreeShield is actively enforcing privacy choices for other products.
 
-The experimental work must remain subject to dependency-ordered review, code and privacy-security testing, source-owned enforcement checks, genuine authenticated subject binding, independent outcome verification, and target-OS native acceptance before any integration or release claim. Track outstanding work in [privacy architecture issue #3](https://github.com/GoreeCloud/goreeshield/issues/3), [native MVP issue #4](https://github.com/GoreeCloud/goreeshield/issues/4), and [Choices issue #5](https://github.com/GoreeCloud/goreeshield/issues/5). No real personal-information processing, operational source adapters, production identity integration, or deployed service is verified by these draft tests.
+Promotion must preserve **GoreeShield's privacy responsibility**, distinct from Wardveil cybersecurity. Review each dependent draft and its exact-head CI before merging. Verify, on an authorized target, authenticated tenant/subject binding, default-deny purpose-specific consent, withdrawal reaching each source-owning processor, privacy-minimized outcome receipts, strict file ownership and path-race controls, corruption and rollback detection, operational recovery, and controlled integration with GoreeCloud Identity and Mesh. Maintain the [privacy architecture issue #3](https://github.com/GoreeCloud/goreeshield/issues/3), [native MVP issue #4](https://github.com/GoreeCloud/goreeshield/issues/4), and [Choices issue #5](https://github.com/GoreeCloud/goreeshield/issues/5) until their individual acceptance criteria are independently verified.
+
+A unit test, a reviewable draft, a README, or a passing CI check does not establish real personal-information processing, production protection, an installed native application, a released service, or completed user privacy rights.
 
 ## Governance and integration
 
-GoreeShield is one of GoreeCloud's [five Mandatory Integrated Platform Systems (MIPS)](https://github.com/GoreeCloud/MIPS). Applicable GoreeCloud products must assess and verify their GoreeShield integration, or document a defensible non-applicability rationale, before satisfying the MIPS prerequisite for **Anchor** release eligibility.
+GoreeShield is one of GoreeCloud's six Mandatory Integrated Platform Systems (MIPS): GoreeCloud UI, GoreeCloud Mesh, GoreeCloud Identity, Open Sync, Wardveil and GoreeShield. Open Sync joined the mandatory roster on December 8, 2026. Its applicable application-state synchronization must respect consent, minimization, revocation and retention boundaries; it does not replace GoreeShield's privacy authority. Applicable GoreeCloud products must assess and verify their GoreeShield integration, or document a defensible non-applicability rationale, before satisfying the MIPS prerequisite for **Anchor** release eligibility.
 
-The governing requirements and documentation authority reside in the authorized GoreeCloud Google Drive records. This repository is the GoreeShield product source; proposals here are not proof of deployed capabilities or automatically approved platform contracts.
+The governing requirements and documentation authority reside in the authorized GoreeCloud OpenCloud records. This repository is the GoreeShield product source; proposals here are not proof of deployed capabilities or automatically approved platform contracts.
+
+## Development planning documents
+
+The [original foundation vision](docs/vision.md), [feature-family exploration](docs/feature-families.md), [architecture](docs/architecture.md), [privacy requirements](docs/privacy-model.md), and [roadmap](docs/roadmap.md) are historical October 25 design drafts. They are retained as provenance, not current approval or evidence of implemented capabilities. Current governance, licensing, the six-platform MIPS roster, and the [promotion gates](docs/promotion-gates.md) take precedence. The current planned modules are Privacy Center, Choices, Exposure, Tracker Defense, Footprint, Disclosure, Receipts, Lifecycle, and Privacy Intelligence. These are development areas, not separate products or deployed features. Keep the existing implementation chain under dependency-ordered review.
 
 ## Verification standard
 
 Before claiming a privacy capability is functional, verify its implementation and representative behavior, including correct allowed/denied data flows, consent and preference changes, service-side enforcement, failure handling, accessibility, and appropriate privacy-preserving audit evidence.
 
 Do not treat a README, mock UI, placeholder API, or future integration plan as an operational privacy feature.
+
+## License
+
+The GoreeCloud-controlled source and documentation currently contained in this repository are provided under the [Apache License, Version 2.0](LICENSE). The existing `main` branch currently contains product and engineering documentation, not an operational privacy service; experimental Choices code in separate unmerged pull requests is subject to independent dependency, provenance, contributor-rights and acceptance review before incorporation. Any future third-party code, licensed content, data, icons, fonts or dependencies retain their separate applicable licenses and notices.
