@@ -7,7 +7,9 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
+	"time"
 )
 
 func headScope() [32]byte {
@@ -138,5 +140,67 @@ func TestDiskHeadInterruptedFirstInitializationFailsClosed(t *testing.T) {
 	}
 	if err := store.Initialize(headStatement(1)); !errors.Is(err, ErrHeadCorrupt) {
 		t.Fatalf("unfinished bootstrap silently reset: %v", err)
+	}
+}
+
+func TestHeadRejectsAmbiguousAndOversizedState(t *testing.T) {
+	for _, raw := range []string{
+		`{"version":1,"Version":1,"statement":{}}`,
+		string(make([]byte, maxHeadBytes+1)),
+	} {
+		store := DiskHeadStore{Root: filepath.Join(t.TempDir(), "heads")}
+		if err := store.Initialize(headStatement(1)); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(store.path(headScope()), []byte(raw), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.Read(headScope()); !errors.Is(err, ErrHeadCorrupt) {
+			t.Fatal("invalid stored head accepted", err)
+		}
+	}
+}
+
+func TestHeadRefusesFIFOAndSymlinkAncestor(t *testing.T) {
+	for _, suffix := range []string{"", ".initialized", ".lock"} {
+		t.Run("fifo"+suffix, func(t *testing.T) {
+			store := DiskHeadStore{Root: filepath.Join(t.TempDir(), "heads")}
+			if err := store.Initialize(headStatement(1)); err != nil {
+				t.Fatal(err)
+			}
+			path := store.path(headScope()) + suffix
+			if err := os.Remove(path); err != nil {
+				t.Fatal(err)
+			}
+			if err := syscall.Mkfifo(path, 0600); err != nil {
+				t.Fatal(err)
+			}
+			done := make(chan error, 1)
+			go func() { _, err := store.Read(headScope()); done <- err }()
+			select {
+			case err := <-done:
+				if err == nil {
+					t.Fatal("FIFO accepted")
+				}
+			case <-time.After(2 * time.Second):
+				t.Fatal("FIFO blocked validation")
+			}
+		})
+	}
+	root := t.TempDir()
+	target := filepath.Join(root, "target")
+	if err := os.Mkdir(target, 0700); err != nil {
+		t.Fatal(err)
+	}
+	alias := filepath.Join(root, "alias")
+	if err := os.Symlink(target, alias); err != nil {
+		t.Fatal(err)
+	}
+	st := DiskHeadStore{Root: filepath.Join(alias, "missing")}
+	if err := st.Initialize(headStatement(1)); err == nil {
+		t.Fatal("symlink ancestor accepted")
+	}
+	if _, err := os.Lstat(filepath.Join(target, "missing")); !os.IsNotExist(err) {
+		t.Fatal("symlink target modified")
 	}
 }

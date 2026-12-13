@@ -19,7 +19,7 @@ func journalRequiresWitness(path string) (bool, error) {
 	if err != nil || !marked {
 		return false, err
 	}
-	file, err := os.OpenFile(journalMarkerPath(path), os.O_RDONLY|syscall.O_NOFOLLOW, 0)
+	file, err := os.OpenFile(journalMarkerPath(path), os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return false, err
 	}

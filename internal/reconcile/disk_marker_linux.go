@@ -20,7 +20,7 @@ const witnessRequiredMarkerContents = "goreeshield-synthetic-journal-v2:witness-
 func journalMarkerPath(path string) string { return path + ".initialized" }
 
 func journalMarked(path string) (bool, error) {
-	f, err := os.OpenFile(journalMarkerPath(path), os.O_RDONLY|syscall.O_NOFOLLOW, 0)
+	f, err := os.OpenFile(journalMarkerPath(path), os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if errors.Is(err, os.ErrNotExist) {
 		return false, nil
 	}

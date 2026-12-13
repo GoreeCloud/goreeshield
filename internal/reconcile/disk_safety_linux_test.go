@@ -6,6 +6,8 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -96,5 +98,56 @@ func TestDiskSourceRejectsSymlinkedLock(t *testing.T) {
 	original, err := os.ReadFile(real)
 	if err != nil || string(original) != "do not modify" {
 		t.Fatalf("symlink target unexpectedly modified: %q %v", original, err)
+	}
+}
+
+func TestJournalRejectsAmbiguousOrOversizedState(t *testing.T) {
+	for _, raw := range []string{`{"version":1,"Version":1,"count":0,"records":{}}`, `{"version":1,"count":0,"records":{},"private-example-field":true}`, `{"version":1,"count":0,"records":{}}` + strings.Repeat(" ", maxLedgerBytes)} {
+		d := scoped.Directory{Root: filepath.Join(t.TempDir(), "scopes")}
+		st, err := d.Store("tenant-one", "subject-one")
+		if err != nil {
+			t.Fatal(err)
+		}
+		path := sourceLedgerPath(st.Path)
+		if err := os.WriteFile(path, []byte(raw), 0600); err != nil {
+			t.Fatal(err)
+		}
+		source := &DiskSource{Directory: d}
+		if _, err := source.Count("tenant-one", "subject-one"); err == nil || strings.Contains(err.Error(), "private-example-field") {
+			t.Fatal("malformed or private field disclosed")
+		}
+	}
+}
+
+func TestJournalRejectsFIFOWithoutBlocking(t *testing.T) {
+	for _, suffix := range []string{"", ".initialized", ".witness", ".lock"} {
+		t.Run("fifo"+suffix, func(t *testing.T) {
+			d := scoped.Directory{Root: filepath.Join(t.TempDir(), "scopes")}
+			st, err := d.Store("tenant-one", "subject-one")
+			if err != nil {
+				t.Fatal(err)
+			}
+			source := &DiskSource{Directory: d}
+			if err := source.Apply(context.Background(), "tenant-one", "subject-one", fixtureRequest("op-fifo", 1)); err != nil {
+				t.Fatal(err)
+			}
+			path := sourceLedgerPath(st.Path) + suffix
+			if err := os.Remove(path); err != nil {
+				t.Fatal(err)
+			}
+			if err := syscall.Mkfifo(path, 0600); err != nil {
+				t.Fatal(err)
+			}
+			done := make(chan error, 1)
+			go func() { _, err := source.Count("tenant-one", "subject-one"); done <- err }()
+			select {
+			case err := <-done:
+				if err == nil {
+					t.Fatal("FIFO accepted")
+				}
+			case <-time.After(2 * time.Second):
+				t.Fatal("FIFO blocked validation")
+			}
+		})
 	}
 }

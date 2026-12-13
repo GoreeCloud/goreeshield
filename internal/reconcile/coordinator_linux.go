@@ -41,6 +41,9 @@ func (c Coordinator) Dispatch(ctx context.Context, credential, tenant, subject s
 	if err := c.Source.Apply(ctx, tenant, subject, req); err != nil {
 		return out, err
 	}
+	if ctx.Err() != nil {
+		return out, ErrUnavailable
+	}
 	out.Status = "pending_source_readback"
 	return out, nil
 }
@@ -62,6 +65,9 @@ func (c Coordinator) Reconcile(ctx context.Context, credential, tenant, subject 
 	observed, err := c.Source.Inspect(ctx, tenant, subject, req.OperationID)
 	if err != nil {
 		return out, err
+	}
+	if ctx.Err() != nil {
+		return out, ErrUnavailable
 	}
 	if !observed.Found {
 		return out, nil

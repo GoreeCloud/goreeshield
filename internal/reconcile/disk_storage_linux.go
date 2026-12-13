@@ -3,6 +3,7 @@
 package reconcile
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,6 +11,8 @@ import (
 	"os"
 	"path/filepath"
 	"syscall"
+
+	"github.com/GoreeCloud/goreeshield/internal/choices"
 )
 
 // diskLedger binds one synthetic counter and its exact operation history in
@@ -71,7 +74,7 @@ func readSourceLedger(path string) (diskLedger, error) {
 	if markErr != nil {
 		return diskLedger{}, markErr
 	}
-	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
+	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if errors.Is(err, os.ErrNotExist) {
 		if marked {
 			return diskLedger{}, ErrJournalMissing
@@ -89,11 +92,15 @@ func readSourceLedger(path string) (diskLedger, error) {
 	if err != nil || info.Size() > maxLedgerBytes {
 		return diskLedger{}, errors.New("synthetic journal exceeds read limit or cannot be inspected")
 	}
-	decoder := json.NewDecoder(io.LimitReader(file, maxLedgerBytes+1))
+	raw, err := io.ReadAll(io.LimitReader(file, maxLedgerBytes+1))
+	if err != nil || len(raw) > maxLedgerBytes || choices.ValidateUniqueJSON(raw) != nil {
+		return diskLedger{}, errors.New("invalid or oversized synthetic journal")
+	}
+	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
 	var ledger diskLedger
 	if err := decoder.Decode(&ledger); err != nil {
-		return diskLedger{}, fmt.Errorf("synthetic journal decode failed: %w", err)
+		return diskLedger{}, errors.New("invalid synthetic journal schema")
 	}
 	var trailing any
 	if err := decoder.Decode(&trailing); !errors.Is(err, io.EOF) {
@@ -181,7 +188,7 @@ func writeSourceLedgerWithCheckpoint(path string, ledger diskLedger, checkpoint 
 // withSourceLedger serializes cooperating goroutines AND separate processes.
 // Lock ordering is journal -> local choice lock; no reverse order is permitted.
 func withSourceLedger(path string, fn func(*diskLedger) error) error {
-	lock, err := os.OpenFile(path+".lock", os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, 0600)
+	lock, err := os.OpenFile(path+".lock", os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0600)
 	if err != nil {
 		return err
 	}

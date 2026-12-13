@@ -3,6 +3,7 @@
 package checkpoint
 
 import (
+	"bytes"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -10,6 +11,8 @@ import (
 	"os"
 	"path/filepath"
 	"syscall"
+
+	"github.com/GoreeCloud/goreeshield/internal/choices"
 )
 
 var ErrHeadAbsent = errors.New("source head history absent")
@@ -35,19 +38,7 @@ func (s DiskHeadStore) path(scope [32]byte) string {
 }
 
 func (s DiskHeadStore) privateRoot() error {
-	if !filepath.IsAbs(s.Root) || filepath.Clean(s.Root) != s.Root {
-		return ErrHeadCorrupt
-	}
-	if err := os.MkdirAll(s.Root, 0700); err != nil {
-		return err
-	}
-	info, err := os.Lstat(s.Root)
-	if err != nil {
-		return err
-	}
-	stat, ok := info.Sys().(*syscall.Stat_t)
-	if !info.IsDir() || info.Mode().Perm()&0077 != 0 ||
-		!ok || stat.Uid != uint32(os.Geteuid()) {
+	if err := choices.EnsurePrivateDirectory(s.Root); err != nil {
 		return ErrHeadCorrupt
 	}
 	return nil
@@ -74,7 +65,7 @@ func (s DiskHeadStore) withLock(scope [32]byte, fn func(string) error) error {
 		return err
 	}
 	path := s.path(scope)
-	lock, err := os.OpenFile(path+".lock", os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, 0600)
+	lock, err := os.OpenFile(path+".lock", os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0600)
 	if err != nil {
 		return err
 	}
@@ -94,7 +85,7 @@ func readStoredHead(path string, scope [32]byte) (Statement, error) {
 	if err != nil {
 		return Statement{}, err
 	}
-	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if errors.Is(err, os.ErrNotExist) {
 		if initialized {
 			return Statement{}, ErrHeadCorrupt
@@ -116,7 +107,11 @@ func readStoredHead(path string, scope [32]byte) (Statement, error) {
 	if err != nil || info.Size() > maxHeadBytes {
 		return Statement{}, ErrHeadCorrupt
 	}
-	decoder := json.NewDecoder(io.LimitReader(f, maxHeadBytes+1))
+	raw, err := io.ReadAll(io.LimitReader(f, maxHeadBytes+1))
+	if err != nil || len(raw) > maxHeadBytes || choices.ValidateUniqueJSON(raw) != nil {
+		return Statement{}, ErrHeadCorrupt
+	}
+	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
 	var data storedHead
 	if err := decoder.Decode(&data); err != nil {
@@ -149,7 +144,7 @@ func (s DiskHeadStore) Read(scope [32]byte) (Statement, error) {
 const initializedHeadMarker = "goreeshield-owned-source-head-v1\n"
 
 func validateHeadMarker(path string) (bool, error) {
-	f, err := os.OpenFile(path+".initialized", os.O_RDONLY|syscall.O_NOFOLLOW, 0)
+	f, err := os.OpenFile(path+".initialized", os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if errors.Is(err, os.ErrNotExist) {
 		return false, nil
 	}

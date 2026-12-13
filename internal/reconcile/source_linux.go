@@ -62,6 +62,9 @@ func (s *MockSource) Apply(ctx context.Context, tenant, subject string, req cont
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	if ctx.Err() != nil {
+		return ErrUnavailable
+	}
 	history := s.records[key]
 	if previous, exists := history[req.OperationID]; exists {
 		if previous.Request != req {
@@ -118,6 +121,9 @@ func (s *MockSource) Inspect(ctx context.Context, tenant, subject, operationID s
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if ctx.Err() != nil {
+		return result, ErrUnavailable
+	}
 	if item, ok := s.records[store.Path][operationID]; ok {
 		result = Observation{Found: true, Status: item.Status, OperationID: operationID, Request: item.Request}
 	}

@@ -31,6 +31,9 @@ func (s *DiskSource) Apply(ctx context.Context, tenant, subject string, req cont
 	}
 	path := sourceLedgerPath(store.Path)
 	return withSourceLedger(path, func(j *diskLedger) error {
+		if ctx.Err() != nil {
+			return ErrUnavailable
+		}
 		if previous, exists := j.Records[req.OperationID]; exists {
 			if previous.Request != req {
 				return ErrConflict
@@ -55,6 +58,9 @@ func (s *DiskSource) Apply(ctx context.Context, tenant, subject string, req cont
 			return err
 		}
 		if !performed {
+			if ctx.Err() != nil {
+				return ErrUnavailable
+			}
 			j.Records[req.OperationID] = record{Request: req, Status: "denied"}
 			return writeSourceLedger(path, *j)
 		}
@@ -74,6 +80,9 @@ func (s *DiskSource) Inspect(ctx context.Context, tenant, subject, operationID s
 		return out, err
 	}
 	err = withSourceLedger(sourceLedgerPath(store.Path), func(j *diskLedger) error {
+		if ctx.Err() != nil {
+			return ErrUnavailable
+		}
 		if entry, exists := j.Records[operationID]; exists {
 			out = Observation{Found: true, OperationID: operationID, Request: entry.Request, Status: entry.Status}
 		}

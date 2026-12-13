@@ -26,7 +26,7 @@ func journalWitnessPath(path string) string {
 // An absent witness is accepted only for legacy synthetic journal migration.
 // This sidecar does not protect against tampering with both same-UID files.
 func readJournalWitness(path string) (string, bool, error) {
-	f, err := os.OpenFile(journalWitnessPath(path), os.O_RDONLY|syscall.O_NOFOLLOW, 0)
+	f, err := os.OpenFile(journalWitnessPath(path), os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if errors.Is(err, os.ErrNotExist) {
 		return "", false, nil
 	}
@@ -58,7 +58,7 @@ func readJournalWitness(path string) (string, bool, error) {
 // Checksum the exact published JSON bytes, not a reconstructed map; source
 // operations must already be serialized by the cooperating journal lock.
 func hashCurrentJournal(path string) (string, error) {
-	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return "", err
 	}

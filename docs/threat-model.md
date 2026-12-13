@@ -80,3 +80,8 @@ Open decisions include native service OS, trust/authorization models, real produ
 ### Synthetic storage and execution hardening
 
 Choice state and lock path opens use nonblocking flags before regular-file validation to reject a FIFO without waiting for another process. Scoped root creation reuses the no-follow descriptor walk rather than a separate ancestry check followed by MkdirAll. Synthetic operations check cancellation after acquiring the engine mutex and again before the in-memory effect under the choice lock. Cancellation does not interrupt a blocked flock; this is not a production timeout guarantee. Scoped in-memory engines are capped at 64 without eviction or loss of operation history. No actual multi-user authentication, production persistence or external processing is authorized.
+
+
+### Durable synthetic history read validation
+
+Journal and source-head file reads reject special file types without waiting on a FIFO, bound actual read lengths before parsing, and reject ambiguous JSON keys. Journal decoder diagnostics do not echo unknown field names. Source-head root creation uses the common no-follow directory walk. These changes preserve existing legacy fixture migration behavior; same-UID replacement of the complete history tuple and unpinned journal pathname races are not solved. Cancellation is checked before returning synthetic observations or acknowledging a completed dispatch; a canceled acknowledgement may still represent a committed effect and requires readback, not blind retry.
