@@ -55,6 +55,10 @@ GoreeShield is one of GoreeCloud's six Mandatory Integrated Platform Systems (MI
 
 The governing requirements and documentation authority reside in the authorized GoreeCloud OpenCloud records. This repository is the GoreeShield product source; proposals here are not proof of deployed capabilities or automatically approved platform contracts.
 
+## Development planning documents
+
+The [original foundation vision](docs/vision.md), [feature-family exploration](docs/feature-families.md), [architecture](docs/architecture.md), [privacy requirements](docs/privacy-model.md), and [roadmap](docs/roadmap.md) are historical October 25 design drafts. They are retained as provenance, not current approval or evidence of implemented capabilities. Current governance, licensing, the six-platform MIPS roster, and the [promotion gates](docs/promotion-gates.md) take precedence. The current planned modules are Privacy Center, Choices, Exposure, Tracker Defense, Footprint, Disclosure, Receipts, Lifecycle, and Privacy Intelligence. These are development areas, not separate products or deployed features. Keep the existing implementation chain under dependency-ordered review.
+
 ## Verification standard
 
 Before claiming a privacy capability is functional, verify its implementation and representative behavior, including correct allowed/denied data flows, consent and preference changes, service-side enforcement, failure handling, accessibility, and appropriate privacy-preserving audit evidence.
