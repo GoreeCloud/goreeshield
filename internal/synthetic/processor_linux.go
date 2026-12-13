@@ -3,6 +3,7 @@
 package synthetic
 
 import (
+	"context"
 	"errors"
 	"sync"
 
@@ -32,7 +33,19 @@ const MaxSyntheticOperations = 1024
 // revision under the local choice file lock before executing a synthetic
 // in-memory counter increment. It never trusts a previous allowed result.
 func (p *Processor) Process(req contract.Request) (contract.Result, error) {
+	return p.ProcessContext(context.Background(), req)
+}
+
+// ProcessContext checks cancellation after waiting for the local locks and
+// immediately before the synthetic effect. It does not cancel flock itself.
+func (p *Processor) ProcessContext(ctx context.Context, req contract.Request) (contract.Result, error) {
 	result := contract.Result{OperationID: req.OperationID}
+	if ctx == nil {
+		return result, errors.New("synthetic context required")
+	}
+	if err := ctx.Err(); err != nil {
+		return result, err
+	}
 	if err := req.Validate(); err != nil {
 		return result, err
 	}
@@ -41,6 +54,9 @@ func (p *Processor) Process(req contract.Request) (contract.Result, error) {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return result, err
+	}
 
 	if previous, exists := p.history[req.OperationID]; exists {
 		if previous.request != req {
@@ -56,6 +72,9 @@ func (p *Processor) Process(req contract.Request) (contract.Result, error) {
 	}
 
 	performed, err := p.Store.WithMatchingRevision(req.PurposeID, req.NoticeVersion, req.ChoiceRevision, func() error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		p.Sink.record(req.PurposeID)
 		return nil
 	})

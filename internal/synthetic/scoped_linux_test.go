@@ -5,6 +5,7 @@ package synthetic
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"testing"
 	"time"
@@ -102,5 +103,26 @@ func TestScopedProcessorDeniesMissingVerifierBeforeStoreAccess(t *testing.T) {
 	}
 	if len(p.engines) != 0 {
 		t.Fatal("unauthorized request populated scoped processor map")
+	}
+}
+
+func TestScopedProcessorCapacityRefusesWithoutEviction(t *testing.T) {
+	now := time.Now().UTC()
+	p := &ScopedProcessor{Directory: scoped.Directory{Root: filepath.Join(t.TempDir(), "scoped")}}
+	req := contract.Request{Version: contract.Version, OperationID: "op-001", PurposeID: "demo-local-metrics", NoticeVersion: "1", ChoiceRevision: 1}
+	for i := 0; i <= MaxSyntheticScopes; i++ {
+		subject := fmt.Sprintf("subject-%03d", i)
+		p.Guard = authz.Guard{Verifier: fixtureIdentity{claims: authz.Claims{Issuer: "fixture", Audience: "fixture", Tenant: "tenant-one", Subject: subject, Scopes: []string{"privacy.synthetic.execute"}, NotBefore: now.Add(-time.Minute), ExpiresAt: now.Add(time.Minute)}}, ExpectedIssuer: "fixture", ExpectedAudience: "fixture", Now: func() time.Time { return now }}
+		out, err := p.Process(context.Background(), "synthetic-fixture", "tenant-one", subject, req)
+		if i == MaxSyntheticScopes {
+			if err == nil || out.Executed {
+				t.Fatal("scope limit not enforced")
+			}
+		} else if err != nil || out.Executed {
+			t.Fatal("unexpected synthetic decision", err)
+		}
+	}
+	if len(p.engines) != MaxSyntheticScopes {
+		t.Fatal("unexpected capacity or eviction")
 	}
 }

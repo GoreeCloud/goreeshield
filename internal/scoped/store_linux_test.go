@@ -94,3 +94,22 @@ func TestScopeRejectsBadIDsAndUnsafeDirectory(t *testing.T) {
 		t.Fatal("relative root was accepted")
 	}
 }
+
+func TestScopedRootRefusesSymlinkAncestorBeforeCreation(t *testing.T) {
+	root := t.TempDir()
+	target := filepath.Join(root, "target")
+	if err := os.Mkdir(target, 0700); err != nil {
+		t.Fatal(err)
+	}
+	alias := filepath.Join(root, "alias")
+	if err := os.Symlink(target, alias); err != nil {
+		t.Fatal(err)
+	}
+	d := Directory{Root: filepath.Join(alias, "missing")}
+	if _, err := d.StoreInstance("instance-one", "tenant-one", "subject-one"); err == nil {
+		t.Fatal("symlink ancestor accepted")
+	}
+	if _, err := os.Lstat(filepath.Join(target, "missing")); !os.IsNotExist(err) {
+		t.Fatal("unexpected target mutation")
+	}
+}

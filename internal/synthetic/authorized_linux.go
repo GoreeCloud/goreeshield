@@ -31,5 +31,5 @@ func (p GuardedProcessor) Process(
 	if err := p.Guard.Check(ctx, credential, subject, "privacy.synthetic.execute"); err != nil {
 		return result, err
 	}
-	return p.Engine.Process(request)
+	return p.Engine.ProcessContext(ctx, request)
 }

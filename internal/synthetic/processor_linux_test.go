@@ -3,6 +3,7 @@
 package synthetic
 
 import (
+	"context"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -124,5 +125,75 @@ func TestInvalidEnvelopeAndSourceStateCannotExecute(t *testing.T) {
 	}
 	if p.Sink.Count("demo-local-metrics") != 0 {
 		t.Fatal("unexpected synthetic event")
+	}
+}
+
+func TestCanceledSyntheticOperationDoesNotExecuteOrDeduplicate(t *testing.T) {
+	store := choices.Store{Path: filepath.Join(t.TempDir(), "private", "choices.json")}
+	if err := store.Update(func(s *choices.State) error { return s.Grant("demo-local-metrics", "1", true, time.Now().UTC()) }); err != nil {
+		t.Fatal(err)
+	}
+	p := &Processor{Store: store, Sink: &Sink{}}
+	req := contract.Request{Version: contract.Version, OperationID: "op-cancel", PurposeID: "demo-local-metrics", NoticeVersion: "1", ChoiceRevision: 1}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if out, err := p.ProcessContext(ctx, req); err == nil || out.Executed {
+		t.Fatal("canceled operation executed")
+	}
+	if p.Sink.Count(req.PurposeID) != 0 || len(p.history) != 0 {
+		t.Fatal("canceled operation changed state")
+	}
+	if out, err := p.ProcessContext(context.Background(), req); err != nil || !out.Executed {
+		t.Fatal("valid retry failed", err)
+	}
+}
+
+func TestCancellationWhileChoiceLockHeld(t *testing.T) {
+	st := choices.Store{Path: filepath.Join(t.TempDir(), "private", "choices.json")}
+	if err := st.Update(func(s *choices.State) error { return s.Grant("demo-local-metrics", "1", true, time.Now().UTC()) }); err != nil {
+		t.Fatal(err)
+	}
+	p := &Processor{Store: st, Sink: &Sink{}}
+	held, release := make(chan struct{}), make(chan struct{})
+	lockDone := make(chan error, 1)
+	go func() { lockDone <- st.Update(func(s *choices.State) error { close(held); <-release; return nil }) }()
+	<-held
+	released := false
+	defer func() {
+		if !released {
+			close(release)
+			<-lockDone
+		}
+	}()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	req := contract.Request{Version: contract.Version, OperationID: "op-wait", PurposeID: "demo-local-metrics", NoticeVersion: "1", ChoiceRevision: 1}
+	type outcome struct {
+		result contract.Result
+		err    error
+	}
+	done := make(chan outcome, 1)
+	go func() { r, e := p.ProcessContext(ctx, req); done <- outcome{r, e} }()
+	deadline := time.Now().Add(2 * time.Second)
+	for p.mu.TryLock() {
+		p.mu.Unlock()
+		if time.Now().After(deadline) {
+			t.Fatal("operation did not acquire engine lock")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	cancel()
+	close(release)
+	released = true
+	if err := <-lockDone; err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case o := <-done:
+		if o.err == nil || o.result.Executed || p.Sink.Count(req.PurposeID) != 0 || len(p.history) != 0 {
+			t.Fatal("canceled waiting operation executed or was recorded")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("operation did not complete")
 	}
 }

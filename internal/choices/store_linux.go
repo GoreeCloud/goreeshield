@@ -47,7 +47,23 @@ func (s Store) checkDirectory() (*os.File, error) {
 	if name == "." || name == "/" || name == ".." {
 		return nil, errors.New("state path must identify a file")
 	}
-	parentPath := filepath.Dir(clean)
+	return openPrivateDirectory(filepath.Dir(clean))
+}
+
+// EnsurePrivateDirectory uses the same no-follow descriptor walk as Store.
+// It creates only missing path components; it does not create choice state.
+func EnsurePrivateDirectory(path string) error {
+	if !filepath.IsAbs(path) || filepath.Clean(path) != path || path == "/" || strings.IndexByte(path, 0) >= 0 {
+		return errors.New("private directory requires a clean absolute path")
+	}
+	dir, err := openPrivateDirectory(path)
+	if err != nil {
+		return err
+	}
+	return dir.Close()
+}
+
+func openPrivateDirectory(parentPath string) (*os.File, error) {
 	fd, err := syscall.Open("/", syscall.O_RDONLY|syscall.O_DIRECTORY|syscall.O_CLOEXEC, 0)
 	if err != nil {
 		return nil, err
@@ -111,7 +127,7 @@ func (s Store) withLock(fn func(*os.File) error) error {
 	}
 	defer parent.Close()
 	fd, err := syscall.Openat(int(parent.Fd()), ".choices.lock",
-		syscall.O_CREAT|syscall.O_RDWR|syscall.O_NOFOLLOW|syscall.O_CLOEXEC, 0600)
+		syscall.O_CREAT|syscall.O_RDWR|syscall.O_NOFOLLOW|syscall.O_CLOEXEC|syscall.O_NONBLOCK, 0600)
 	if err != nil {
 		return err
 	}
@@ -132,7 +148,7 @@ func (s Store) withLock(fn func(*os.File) error) error {
 	// lock path. Malicious concurrent activity by the SAME Unix account
 	// remains outside this prototype's protection contract.
 	checkFD, err := syscall.Openat(int(parent.Fd()), ".choices.lock",
-		syscall.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_CLOEXEC, 0)
+		syscall.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_CLOEXEC|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return errors.New("state lock path changed")
 	}
@@ -147,7 +163,7 @@ func (s Store) withLock(fn func(*os.File) error) error {
 
 func (s Store) readUnlocked(parent *os.File) (State, error) {
 	fd, err := syscall.Openat(int(parent.Fd()), filepath.Base(filepath.Clean(s.Path)),
-		syscall.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_CLOEXEC, 0)
+		syscall.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_CLOEXEC|syscall.O_NONBLOCK, 0)
 	if errors.Is(err, os.ErrNotExist) {
 		return EmptyState(), nil
 	}

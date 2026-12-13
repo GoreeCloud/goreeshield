@@ -8,10 +8,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"os"
 	"path/filepath"
 	"strings"
-	"syscall"
 
 	"github.com/GoreeCloud/goreeshield/internal/choices"
 )
@@ -38,38 +36,9 @@ func validateID(id string) bool {
 }
 
 func (d Directory) checkRoot() error {
-	if !filepath.IsAbs(d.Root) || filepath.Clean(d.Root) != d.Root {
-		return errors.New("scoped root must be a clean absolute path")
-	}
-	// Refuse symlinks in existing ancestors as well as the root itself.
-	for current := d.Root; ; current = filepath.Dir(current) {
-		fi, err := os.Lstat(current)
-		if err == nil {
-			if fi.Mode()&os.ModeSymlink != 0 {
-				return errors.New("scoped directory ancestry must not contain symlinks")
-			}
-		} else if !errors.Is(err, os.ErrNotExist) {
-			return err
-		}
-		if current == string(filepath.Separator) {
-			break
-		}
-	}
-	if err := os.MkdirAll(d.Root, 0700); err != nil {
-		return err
-	}
-	info, err := os.Lstat(d.Root)
-	if err != nil {
-		return err
-	}
-	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 || info.Mode().Perm()&0077 != 0 {
-		return errors.New("scoped root is not a private directory")
-	}
-	stat, ok := info.Sys().(*syscall.Stat_t)
-	if !ok || stat.Uid != uint32(os.Geteuid()) {
-		return errors.New("scoped root is not owned by current Linux user")
-	}
-	return nil
+	// Reuse the no-follow directory descriptor walk instead of checking
+	// ancestry and subsequently resolving it again through MkdirAll.
+	return choices.EnsurePrivateDirectory(d.Root)
 }
 
 // Store derives a stable local path without including raw subject/tenant in
