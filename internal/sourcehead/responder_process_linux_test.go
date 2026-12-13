@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/GoreeCloud/goreeshield/internal/testfixture"
 	"io"
 	"net"
 	"os"
@@ -133,7 +134,7 @@ func launchDurableSourceChild(t *testing.T, ctx context.Context, root, socket st
 
 func TestDurableSignerAcrossSourceProcessRestart(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "owning-source")
-	socket := filepath.Join(t.TempDir(), "source.sock")
+	socket := filepath.Join(testfixture.ShortSocketDir(t), "source.sock")
 	store := checkpoint.DiskHeadStore{Root: root}
 	first := testStatement(1)
 	if err := store.Initialize(first); err != nil {

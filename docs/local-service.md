@@ -62,3 +62,8 @@ GitHub CI tests Linux Go source with race detection and builds CLI/service packa
 ## Remaining acceptance gates
 
 Establish GoreeCloud Identity-backed authorization for any multi-user or remotely accessed service; native Linux service packaging and lifecycle verification; processing adapter contracts, idempotency and revocation; permission hardening, state recovery, upgrade migrations, accessibility and GoreeCloud UI work. Keep issues #3, #4 and #5 open pending production-grade scope and evidence.
+
+
+## Linux socket path bounds
+
+The local socket remains alongside its owner-private state directory. Reject embedded NUL and paths exceeding the Linux pathname socket byte limit before initializing state, without exposing the rejected path in the validation error. Choose a shorter private state directory rather than silently moving the socket, truncating a pathname or changing permissions. Socket-bearing synthetic tests use unique owner-private short directories under /tmp and clean up their own resources, independent of TMPDIR. This is not a new remote interface or production authorization.

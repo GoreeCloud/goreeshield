@@ -9,6 +9,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"github.com/GoreeCloud/goreeshield/internal/testfixture"
 	"os"
 	"path/filepath"
 	"testing"
@@ -36,7 +37,7 @@ func TestPinnedSignerSurvivesFixtureProcessRestart(t *testing.T) {
 	}
 	clear(seed)
 	pinHex := hex.EncodeToString(pinned)
-	socket := filepath.Join(t.TempDir(), "source.sock")
+	socket := filepath.Join(testfixture.ShortSocketDir(t), "source.sock")
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	child, boot := launchDurableSourceChild(t, ctx, root, socket, keyPath, pinHex)

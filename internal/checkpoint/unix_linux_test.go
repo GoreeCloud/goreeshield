@@ -10,6 +10,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"github.com/GoreeCloud/goreeshield/internal/testfixture"
 	"net"
 	"os"
 	"os/exec"
@@ -82,7 +83,7 @@ func TestUnixHeadChild(t *testing.T) {
 }
 
 func TestUnixHeadProviderSeparateProcess(t *testing.T) {
-	socket := filepath.Join(t.TempDir(), "source.sock")
+	socket := filepath.Join(testfixture.ShortSocketDir(t), "source.sock")
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestUnixHeadChild$")

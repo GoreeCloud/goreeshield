@@ -15,6 +15,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -52,18 +53,26 @@ func (s Server) SocketPath() (string, error) {
 	if s.Store.Path == "" || !filepath.IsAbs(s.Store.Path) {
 		return "", errors.New("absolute local state path required")
 	}
-	return filepath.Join(filepath.Dir(filepath.Clean(s.Store.Path)), "goreeshield.sock"), nil
+	if strings.IndexByte(s.Store.Path, 0) >= 0 {
+		return "", errors.New("invalid local state path")
+	}
+	path := filepath.Join(filepath.Dir(filepath.Clean(s.Store.Path)), "goreeshield.sock")
+	// Linux pathname sockets need a terminating NUL within sun_path.
+	if len(path) >= len(syscall.RawSockaddrUnix{}.Path) {
+		return "", errors.New("local socket path too long; choose a shorter private state directory")
+	}
+	return path, nil
 }
 
 // Run starts a native Linux Unix socket listener. It deliberately exposes no
 // grant, withdrawal, remote API or real application processing operation.
 func (s Server) Run(ctx context.Context, ready chan<- struct{}) error {
-	// Read initializes and checks the existing private directory and lock.
-	if _, err := s.Store.Read(); err != nil {
-		return err
-	}
 	socketPath, err := s.SocketPath()
 	if err != nil {
+		return err
+	}
+	// Only initialize state after validating the socket path.
+	if _, err := s.Store.Read(); err != nil {
 		return err
 	}
 	if _, err := os.Lstat(socketPath); err == nil {

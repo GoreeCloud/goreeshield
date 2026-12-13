@@ -1,5 +1,7 @@
 # GoreeShield — Development Roadmap
 
+> Historical foundation design (October 25, 2026). Current [README](../README.md), license, six-platform MIPS governance, and [promotion gates](promotion-gates.md) supersede conflicting names, scope, integration, or licensing assumptions. No production capability is implied.
+
 | Field | Value |
 | --- | --- |
 | Type | Proposed engineering roadmap |

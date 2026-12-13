@@ -5,9 +5,12 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"github.com/GoreeCloud/goreeshield/internal/testfixture"
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -16,7 +19,7 @@ import (
 
 func serveTest(t *testing.T) (Server, string, context.CancelFunc, <-chan error) {
 	t.Helper()
-	state := filepath.Join(t.TempDir(), "private", "choices.json")
+	state := filepath.Join(testfixture.ShortSocketDir(t), "private", "choices.json")
 	server := Server{Store: choices.Store{Path: state}}
 	path, err := server.SocketPath()
 	if err != nil {
@@ -127,7 +130,7 @@ func TestServiceRejectsUnknownActionsAndUnsafeSocketPath(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A stale socket is never removed implicitly. The operator must inspect it.
-	seed := filepath.Join(t.TempDir(), "private", "choices.json")
+	seed := filepath.Join(testfixture.ShortSocketDir(t), "private", "choices.json")
 	store := choices.Store{Path: seed}
 	if _, err := store.Read(); err != nil {
 		t.Fatal(err)
@@ -146,5 +149,42 @@ func TestServiceRejectsUnknownActionsAndUnsafeSocketPath(t *testing.T) {
 	data, err := os.ReadFile(path)
 	if err != nil || string(data) != "do not overwrite" {
 		t.Fatal("existing path was changed", err)
+	}
+}
+
+func TestSocketPathBoundsBeforeStateCreation(t *testing.T) {
+	base := testfixture.ShortSocketDir(t)
+	max := len(syscall.RawSockaddrUnix{}.Path) - 1
+	prefix := len(base) + 1 + len("/goreeshield.sock")
+	for _, tc := range []struct {
+		name      string
+		extra     int
+		wantError bool
+	}{
+		{"max", 0, false},
+		{"over", 1, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			parent := filepath.Join(base, strings.Repeat("a", max-prefix+tc.extra))
+			srv := Server{Store: choices.Store{Path: filepath.Join(parent, "choices.json")}}
+			path, err := srv.SocketPath()
+			if tc.wantError {
+				if err == nil || path != "" || strings.Contains(err.Error(), parent) {
+					t.Fatal("overlong path must return a redacted error")
+				}
+				if err := srv.Run(context.Background(), nil); err == nil {
+					t.Fatal("overlong socket must fail before state creation")
+				}
+				if _, err := os.Lstat(parent); !os.IsNotExist(err) {
+					t.Fatalf("invalid socket path modified state directory: %v", err)
+				}
+			} else if err != nil || len(path) != max {
+				t.Fatalf("maximum-length path unexpectedly rejected: %v", err)
+			}
+		})
+	}
+	srv := Server{Store: choices.Store{Path: base + "/bad\x00/choices.json"}}
+	if path, err := srv.SocketPath(); err == nil || path != "" {
+		t.Fatal("NUL path accepted")
 	}
 }

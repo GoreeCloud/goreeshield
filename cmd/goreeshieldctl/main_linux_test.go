@@ -5,6 +5,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"github.com/GoreeCloud/goreeshield/internal/testfixture"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -15,7 +16,7 @@ import (
 )
 
 func TestReadOnlyControlClient(t *testing.T) {
-	statePath := filepath.Join(t.TempDir(), "private", "choices.json")
+	statePath := filepath.Join(testfixture.ShortSocketDir(t), "private", "choices.json")
 	srv := service.Server{Store: choices.Store{Path: statePath}}
 	ctx, stop := context.WithCancel(context.Background())
 	ready := make(chan struct{})

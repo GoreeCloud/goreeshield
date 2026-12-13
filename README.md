@@ -1,152 +1,76 @@
 # GoreeShield
 
-**Internal document revision:** rev.1 (first controlled baseline)  
-**Last edited:** 2026-12-09T09:39:32-06:00
+**Know what you share. Choose what stays private.**
 
-**GoreeShield** is GoreeCloud's proposed privacy platform for its self-hosted ecosystem. Its mission is to help people understand, govern, and verify how their personal information is collected, used, shared, retained, and deleted.
+**GoreeCloud's privacy controls, privacy protection, and data-governance platform.**
 
-> **Status:** Early engineering proof of concept on the Linux feature branch. Synthetic local Choices functionality, a read-only Unix socket service, and automated tests exist. This is **not** a production service, a complete native app, a released platform, a live GoreeCloud integration, or evidence of legal compliance.
+> **Status:** Founder-designated privacy platform and one of the six Mandatory Integrated Platform Systems (MIPS). This README defines the intended product responsibilities, not implemented features. Working privacy controls, integrations, and production deployment have not yet been independently verified.
 
-## Proposed feature families
+## Purpose
 
-| Family | Purpose |
+GoreeShield is intended to help people understand, limit, and control how their personal information is collected, processed, stored, retained, accessed, and shared across GoreeCloud applications and authorized integrations.
+
+Its focus is **privacy**, not cybersecurity. Privacy-by-default practices and meaningful user choice should guide its design. A service must continue to meet applicable privacy requirements even if GoreeShield is unavailable or has not yet been integrated.
+
+## Intended capabilities
+
+The following are **areas for product design and validation**, not claims of completed functionality or final API contracts:
+
+- **Privacy preferences and controls:** Clear, granular choices about optional data collection, processing, visibility, and sharing.
+- **Consent and transparency:** Understandable privacy notices, consent records where appropriate, withdrawal controls, and explainable privacy decisions.
+- **Data minimization and purpose limitation:** Collect and use only data needed for a specified, authorized purpose.
+- **Tracking and third-party data controls:** Give users appropriate visibility and choices concerning analytics, trackers, third-party disclosures, and connected services.
+- **Retention and lifecycle controls:** Support defined retention periods and governed deletion, export, and portability workflows through data-owning services.
+- **Sharing and disclosure management:** Control which recipients, services, or integrations can receive particular categories of personal information.
+- **Privacy policy coordination:** Provide well-defined privacy rules and decision interfaces for participating products, while those products remain responsible for enforcing their own data handling.
+- **Privacy accountability:** Provide proportionate, privacy-preserving records of consent, processing purposes, data flows, and policy decisions without excessive logging of sensitive content.
+
+These capabilities require individual requirements, ownership decisions, accessible user experiences, tests, and evidence before being described as implemented.
+
+## Responsibility boundaries
+
+| Platform | Distinct responsibility |
 | --- | --- |
-| **GoreeShield Center** | Central privacy experience and status |
-| **GoreeShield Choices** | Granular opt-in, preferences, withdrawal, and consent receipts |
-| **GoreeShield Lens** | Processing inventory, purposes, recipients, and data-flow visibility |
-| **GoreeShield Boundary** | Optional integrations, permissions, and sharing controls |
-| **GoreeShield Rights** | Data access, correction, portability, and erasure requests |
-| **GoreeShield Lifecycle** | Minimization, retention, holds, and verified deletion |
-| **GoreeShield Veil** | Optional tracking protection where native platform capabilities permit |
-| **GoreeShield Family** | Privacy-respecting household controls, without covert monitoring |
+| **GoreeShield** | Privacy controls, privacy preferences, consent, data minimization, retention, disclosure, and personal-data governance |
+| **Wardveil** | Cybersecurity, threat detection, malware and vulnerability scanning, network/application defense, security monitoring, and incident response |
+| **GoreeCloud Identity** | Identity, authentication, and identity-related integration |
+| **GoreeCloud Mesh** | Authorized interoperability, API/MCP connections, data exchange, and orchestration; it must respect applicable privacy controls |
+| **GoreeCloud UI** | Shared design system and accessible interaction patterns |
 
-Family names are proposals, not confirmed independent products.
+GoreeShield **does not own general cybersecurity or protective threat-defense functions**. Those belong to Wardveil. Security safeguards remain important to privacy, but that overlap does not make GoreeShield a malware scanner, firewall, intrusion detection system, or incident-response service.
 
-## Boundaries
+GoreeShield also does not replace each application's duty to protect data, implement its own authorized operations, or honor user preferences. It may coordinate privacy decisions through approved interfaces when those are specified and verified.
 
-- GoreeShield owns privacy choices and data-governance coordination.
-- **Wardveil** owns malware, threats, vulnerabilities, security monitoring, and incident response.
-- **GoreeCloud Vault** owns passwords, credentials, keys, and secrets.
-- **GoreeCloud Identity** owns identity, authentication, and SSO.
-- **GoreeCloud UI (GC UI)** is GoreeCloud's approved design authority.
+## Current engineering status and release boundary
 
-GoreeShield should integrate through least-privilege, versioned interfaces, not duplicate these systems.
+This source tree includes the Linux-local synthetic Choices prototype: a read-only same-user Unix socket service, explicit consent decisions, scoped instance/tenant/subject fixtures, source-owned synthetic outcome reconciliation and Privacy Decision Receipts. It is not a production service or authenticated real-product integration. The source ancestry retains the existing draft-chain work through [#55](https://github.com/GoreeCloud/goreeshield/pull/55); separate feature branches retain their own review boundaries.
 
-## Design commitments
+Promotion must preserve **GoreeShield's privacy responsibility**, distinct from Wardveil cybersecurity. Review each dependent draft and its exact-head CI before merging. Verify, on an authorized target, authenticated tenant/subject binding, default-deny purpose-specific consent, withdrawal reaching each source-owning processor, privacy-minimized outcome receipts, strict file ownership and path-race controls, corruption and rollback detection, operational recovery, and controlled integration with GoreeCloud Identity and Mesh. Maintain the [privacy architecture issue #3](https://github.com/GoreeCloud/goreeshield/issues/3), [native MVP issue #4](https://github.com/GoreeCloud/goreeshield/issues/4), and [Choices issue #5](https://github.com/GoreeCloud/goreeshield/issues/5) until their individual acceptance criteria are independently verified.
 
-Privacy-invasive optional features start **off** until the user knowingly opts in. Choices must be granular, reversible, and reflected in actual processing. Data stays with its owning product where possible. Do not collect raw personal payloads centrally by default. Verify actual outcomes before reporting access, correction, or deletion complete.
+A unit test, a reviewable draft, a README, or a passing CI check does not establish real personal-information processing, production protection, an installed native application, a released service, or completed user privacy rights.
 
-The planned server and apps must be genuinely native to each declared target operating system; browser wrappers are not native deliverables. Claims of support require target-specific evidence.
+## Governance and integration
 
-## Planning documents
+GoreeShield is one of GoreeCloud's six Mandatory Integrated Platform Systems (MIPS): GoreeCloud UI, GoreeCloud Mesh, GoreeCloud Identity, Open Sync, Wardveil and GoreeShield. Open Sync joined the mandatory roster on December 8, 2026. Its applicable application-state synchronization must respect consent, minimization, revocation and retention boundaries; it does not replace GoreeShield's privacy authority. Applicable GoreeCloud products must assess and verify their GoreeShield integration, or document a defensible non-applicability rationale, before satisfying the MIPS prerequisite for **Anchor** release eligibility.
 
-- [Vision and scope](docs/vision.md)
-- [Feature families](docs/feature-families.md)
-- [Technical architecture](docs/architecture.md)
-- [Privacy requirements](docs/privacy-model.md)
-- [Roadmap](docs/roadmap.md)
-- [Linux local Choices prototype](docs/prototype-linux.md)
-- [Read-only native Unix socket service](docs/local-service.md)
-- [Initial threat model](docs/threat-model.md)
-- [Synthetic downstream consent-enforcement experiment](docs/synthetic-adapter.md)
-- [Synthetic adapter contract v1 — choice revisions and idempotency](docs/adapter-contract-v1.md)
-- [Legacy consent migration and Identity trust boundary](docs/identity-boundary.md)
-- [Synthetic tenant/subject-scoped consent isolation](docs/scoped-consent.md)
-- [Source-owned synthetic outcome reconciliation](docs/source-reconciliation.md)
-- [Persistent synthetic source journal](docs/durable-source.md)
-- [Linux cross-process journal and integrity verification](docs/journal-process-verification.md)
-- [Journal crash-recovery assessment and staged-file tests](docs/journal-crash-recovery-assessment.md)
-- [Deterministic journal commit checkpoints](docs/journal-commit-checkpoints.md)
-- [Linux test subprocess interruption](docs/journal-process-interruption.md)
-- [Journal initialization marker and missing-history safeguards](docs/journal-presence-marker.md)
-- [Journal publication fail-closed guard and operator review](docs/journal-publication-guard.md)
-- [Local journal checksum witness and rollback limitations](docs/journal-checksum-witness.md)
-- [Required checksum witness after journal migration](docs/journal-witness-required.md)
-- [Source-owned signed checkpoint verifier v1](docs/source-checkpoint-verifier.md)
-- [Challenged source-head verification contract](docs/source-head-challenge.md)
-- [Linux source-head process-boundary experiment](docs/linux-source-head-process-boundary.md)
-- [Durable source-owned head index](docs/durable-source-head-index.md)
-- [Durable source-head responder](docs/durable-source-head-responder.md)
-- [Source signer continuity and independently pinned identity](docs/source-signer-continuity.md)
-- [Ambiguous source acknowledgement recovery](docs/uncertain-source-acknowledgements.md)
+The governing requirements and documentation authority reside in the authorized GoreeCloud OpenCloud records. This repository is the GoreeShield product source; proposals here are not proof of deployed capabilities or automatically approved platform contracts.
 
-This **public** repository must not contain credentials, private keys, production data, private infrastructure details, or private incident information. Project planning documents are not a substitute for GoreeCloud's authoritative governance. Licensing and first supported platforms are to be decided before implementation.
+## Development planning documents
 
-## Development proof of concept
+The [original foundation vision](docs/vision.md), [feature-family exploration](docs/feature-families.md), [architecture](docs/architecture.md), [privacy requirements](docs/privacy-model.md), and [roadmap](docs/roadmap.md) are historical October 25 design drafts. They are retained as provenance, not current approval or evidence of implemented capabilities. Current governance, licensing, the six-platform MIPS roster, and the [promotion gates](docs/promotion-gates.md) take precedence. The current planned modules are Privacy Center, Choices, Exposure, Tracker Defense, Footprint, Disclosure, Receipts, Lifecycle, and Privacy Intelligence. These are development areas, not separate products or deployed features. Keep the existing implementation chain under dependency-ordered review.
 
-The `feat/linux-local-choices-prototype` branch contains a Linux-only Go prototype with `goreeshield`, `goreeshieldd`, and `goreeshieldctl`. It uses synthetic purposes, a local state file, and a same-user Unix socket. The daemon is read-only and has no TCP listener, no deployment and no GoreeCloud Identity or real-product integration. The included systemd user-service unit is an example, not an installed service. See [local service guidance](docs/local-service.md).
+## Linux development prototype
 
-```sh
-go test -race ./...
-go vet ./...
-GOOS=linux GOARCH=amd64 go build ./cmd/...
-```
+See [local service](docs/local-service.md), [threat model](docs/threat-model.md), [instance-bound consent](docs/instance-bound-consent.md), and [Privacy Decision Receipt](docs/privacy-decision-receipt.md). The service has no remote listener or real-data processing endpoint. An approved operator must independently configure any future deployment; no bundled owner endpoint or credential.
 
-A passing source build does not establish representative-device installation, runtime acceptance, recovery, platform support or Stable status.
+Run the development checks with Go 1.27.4: `go test -race ./...`, `go vet ./...`, and `GOOS=linux GOARCH=amd64 go build ./cmd/...`. These checks do not establish installation, runtime integration or release acceptance.
 
-An additional stacked development branch, `feat/synthetic-adapter-gating`, demonstrates a purpose-specific local enforcement check using an ephemeral in-memory synthetic adapter and a `goreeshieldsim` CLI. This is **not** real product-source enforcement or a verified remote revocation protocol. See [synthetic adapter scope](docs/synthetic-adapter.md).
+## Verification standard
 
-A further stacked branch, `feat/choice-revisions-idempotency`, adds monotonic local consent revisions and an internal versioned synthetic operation envelope with bounded in-memory duplicate handling. **It is not a remote adapter API, durable authorization token or privacy-rights completion proof.** The [adapter contract v1 experiment](docs/adapter-contract-v1.md) documents exact limits and production prerequisites.
+Before claiming a privacy capability is functional, verify its implementation and representative behavior, including correct allowed/denied data flows, consent and preference changes, service-side enforcement, failure handling, accessibility, and appropriate privacy-preserving audit evidence.
 
-## Consent migration safeguard
+Do not treat a README, mock UI, placeholder API, or future integration plan as an operational privacy feature.
 
-The `fix/legacy-consent-invariant-20261025` branch adds per-choice revision binding to close a fail-closed migration gap. Previous grants that lack a **per-choice** revision stay disabled even if another purpose changes; the owner must explicitly re-grant that exact purpose. The branch also introduces a **default-deny verifier interface**, synthetic claim-validation tests and an identity-gated test fixture. **No real GoreeCloud Identity token verifier, credential exchange, multi-user isolation or production integration is shipped.** See [the security and migration note](docs/identity-boundary.md).
+## License
 
-## Subject and tenant isolation experiment
-
-The optional `feat/scoped-choice-isolation-20261025` branch models separately stored synthetic consent decisions for each **verified fixture tenant and subject**. The actual GoreeCloud Identity integration is not wired; all records remain under one Linux user and the initial unscoped CLI/service still exist. Hash-based filenames do not provide secrecy or same-user security isolation. See [scoped consent design](docs/scoped-consent.md) for current tests and production acceptance gates.
-
-## Source observation and reconciliation experiment
-
-The `feat/source-receipts` development branch adds a local, in-memory **mock source** and a separate coordinator. A submitted synthetic operation stays `pending_source_readback`; a separately authorized inspection must read the source's exact record before reporting a synthetic observation. Missing and conflicting outcomes remain unresolved or explicitly conflicted. No real source product is connected, no personal data is processed, and the in-memory observations are **not** durable receipts or verified privacy rights fulfillment. See [source reconciliation contract](docs/source-reconciliation.md).
-
-## Local durable source experiment
-
-The `feat/durable-source-journal` branch adds a strictly local `DiskSource` fixture. A synthetic counter and operation ID are saved together using a private Linux JSON journal, advisory file locking, atomic rename and source readback. Test objects can reopen the state and reject repeated IDs, invalid records and unsafe file permissions. This does **not** make real external processing exactly-once, does not provide tamper-proof receipts or source-independent verification, and has no live GoreeCloud Identity integration or production data. See [persistent source journal scope](docs/durable-source.md).
-
-## Cross-process recovery testing
-
-The `feat/durable-journal-process-tests` branch expands the local synthetic source journal with real Go test subprocesses exercising the same operation ID, additional journal/lock hardlink refusal, and corrupted-record validation. It is **not** a real source application or a completed power-loss/crash-recovery test. See the [process verification limitations](docs/journal-process-verification.md).
-
-## Journal interruption assessment
-
-The stacked `feat/journal-crash-recovery` branch adds local tests ensuring that orphaned journal staging files cannot override a committed synthetic observation and are **not** automatically promoted to repair a corrupted authoritative journal. Controlled process termination at the journal writer's `fsync`/rename checkpoints has **not** been verified. See the [crash-recovery assessment](docs/journal-crash-recovery-assessment.md). No real source product or production data is involved.
-
-## Local journal write checkpoints
-
-The `feat/journal-write-fault-invariants` branch distinguishes the **pre-rename failure** path from an **uncertain post-rename source commit**, returning a typed `ErrCommitUncertain` for failures while reopening or syncing the journal's parent directory. An internal checkpoint callback supports deterministic development tests without changing normal calls. Tests exercise journal visibility, temporary-file cleanup, exact source readback and duplicate replay. **These tests do not simulate process termination, power loss or real external effects.** See [journal commit checkpoints](docs/journal-commit-checkpoints.md).
-
-## Local writer-process interruption
-
-The `test/journal-linux-process-interrupt-20261025` branch adds isolated Linux child-process interruption checks at the private `before_rename` and `after_rename` journal checkpoints. Recovery is evaluated through fresh source readback and exact operation-ID replay behavior in temporary synthetic files. This is **not** a power-loss, external-source transaction, signed receipt or production readiness test. See [process interruption scope](docs/journal-process-interruption.md).
-
-## Missing synthetic journal safeguard
-
-The `feat/journal-presence-marker` development branch stores a private initialization marker before publishing the first local source journal. After initialization, a missing or invalid journal can no longer silently reset operation history when the marker survives. Tests cover journal loss, marker corruption and permissions, unmarked legacy reads and first-write interruption. This only detects **some accidental local losses**, not malicious deletion, rollback, physical power loss or production rights fulfillment. See [journal presence marker](docs/journal-presence-marker.md).
-
-## Direct journal publication safety
-
-The `fix/journal-publication-guard` development branch closes a lower-level writer gap: once a synthetic journal is marked as initialized, direct writes first verify the existing authoritative history, refusing missing or corrupt state instead of silently replacing it. Development tests cover deletion, corruption, and interrupted first publication. Recovery requires operator-reviewed evidence; the prototype provides **no automatic repair or production-safe rollback detection**. See [journal publication guard](docs/journal-publication-guard.md).
-
-## Synthetic journal rollback witness
-
-The stacked `feat/source-journal-checksum-witness` branch stores an optional private SHA-256 witness of the local journal and refuses mismatched or invalid witness state during source operations. Regression tests include restoration of an older valid JSON journal, broken witness permissions, legacy migration, and interrupted two-file publication. This is **same-UID local consistency checking, not authenticated or tamper-proof rollback protection**. An absent witness is still accepted for legacy compatibility; there is no production recovery, real data or independent rights evidence. See [checksum witness](docs/journal-checksum-witness.md).
-
-## Required witness after successful synthetic journal publication
-
-The `fix/witness-missing-fail-closed` branch records witness-required status in a private v2 initialization marker only after a matching journal and checksum witness have been synchronized. Once upgraded, removing the witness blocks synthetic source execution, inspection and counting instead of reclassifying the journal as legacy. Existing v1 journals retain compatibility until their next successful write. This **does not** prevent a same-UID actor from replacing all local files or prove production rollback security. See [witness-required marker](docs/journal-witness-required.md).
-
-## Source-owned checkpoint verification experiment
-
-The stacked `feat/source-owned-checkpoint-verifier` branch defines a verification-only Ed25519 checkpoint contract for a future source-owning GoreeCloud application. It binds the issuer, key ID, synthetic tenant/subject scope, current journal digest and an externally trusted minimum sequence, and tests signed-state verification against the local Linux journal. **No private key, production trust store, real source integration or authenticated current source head exists in GoreeShield.** A signature without externally trusted freshness does not establish rollback resistance. See [source checkpoint verification](docs/source-checkpoint-verifier.md).
-
-## Challenged synthetic source head
-
-The `feat/challenged-source-head-verification` branch defines a verification-only, nonce-bound Ed25519 source-head interface. It rejects reused challenges, stale signed checkpoints, mismatched scope/journal data, untrusted keys and missing providers. A Linux fixture checks the local journal before and after invoking the source callback without holding its file lock during the call. **There is no connected independently operated source service, production signer, Identity authorization, or verified privacy outcome.** See [challenged source head](docs/source-head-challenge.md).
-
-## Private Linux source-head process fixture
-
-The `feat/unix-source-head-provider-fixture` branch adds a **Linux Unix-domain socket transport** for the signed source-head contract and tests it against a separate short-lived Linux process holding an ephemeral Ed25519 test key. A private socket path, configured peer UID and Linux `SO_PEERCRED` are checked before accepting any head response, and the existing verifier must still validate the signature, fresh challenge, scope, journal and sequence. This is not a production daemon or an independently trusted real GoreeCloud source provider. See [source-head process boundary](docs/linux-source-head-process-boundary.md).
-
-
-[Instance-bound Choices fixture](docs/instance-bound-consent.md) — separate synthetic consent namespaces and exact verified instance binding; no real processing or automatic legacy migration.
+The GoreeCloud-controlled source and documentation currently contained in this repository are provided under the [Apache License, Version 2.0](LICENSE). The experimental Choices code remains subject to dependency, provenance, contributor-rights and acceptance review before release. Any future third-party code, licensed content, data, icons, fonts or dependencies retain their separate applicable licenses and notices.
