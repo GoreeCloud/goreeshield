@@ -9,13 +9,13 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
-	"github.com/GoreeCloud/goreeshield/internal/testfixture"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/GoreeCloud/goreeshield/internal/checkpoint"
+	"github.com/GoreeCloud/goreeshield/internal/testfixture"
 )
 
 func TestPinnedSignerSurvivesFixtureProcessRestart(t *testing.T) {

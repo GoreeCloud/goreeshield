@@ -5,7 +5,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"github.com/GoreeCloud/goreeshield/internal/testfixture"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -13,6 +12,7 @@ import (
 
 	"github.com/GoreeCloud/goreeshield/internal/choices"
 	"github.com/GoreeCloud/goreeshield/internal/service"
+	"github.com/GoreeCloud/goreeshield/internal/testfixture"
 )
 
 func TestReadOnlyControlClient(t *testing.T) {
@@ -65,5 +65,30 @@ func TestReadOnlyControlClient(t *testing.T) {
 	}
 	if err := run([]string{"grant", "--state", statePath, "--purpose", "demo-local-metrics"}, &out); err == nil {
 		t.Fatal("control client should reject writes")
+	}
+}
+
+func TestControlRejectsAmbiguousAndUntrustedResponses(t *testing.T) {
+	cases := []struct{ action, body string }{
+		{"check", `{"ok":true,"allowed":false,"Allowed":true}`},
+		{"check", `{"ok":true,"allowed":true,"unknown":"private-value"}`},
+		{"check", `{"ok":true,"allowed":true} {"ok":false}`},
+		{"check", `{"ok":true}`},
+		{"check", `{"ok":false,"error":"private-value"}`},
+		{"check", `{"ok":true,"allowed":true,"error":"private-value"}`},
+		{"notice", `{"ok":true,"purpose":{"ID":"demo-local-metrics","Notice":"private-value"}}`},
+		{"status", `{"ok":true,"statuses":[]}`},
+		{"status", `{"ok":true,"statuses":[{"id":"demo-local-metrics","allowed":true},{"id":"demo-local-metrics","allowed":false}]}`},
+	}
+	for _, tc := range cases {
+		var out bytes.Buffer
+		err := renderResponse([]byte(tc.body), tc.action, "demo-local-metrics", &out)
+		if err == nil || strings.Contains(err.Error(), "private-value") || out.Len() != 0 {
+			t.Fatalf("invalid response was accepted or disclosed for %s", tc.action)
+		}
+	}
+	var out bytes.Buffer
+	if err := renderResponse([]byte(`{"ok":true,"allowed":false}`), "check", "demo-local-metrics", &out); err != nil || !strings.Contains(out.String(), "false") {
+		t.Fatal("valid explicit denial was not rendered")
 	}
 }

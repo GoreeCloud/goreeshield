@@ -67,3 +67,8 @@ Establish GoreeCloud Identity-backed authorization for any multi-user or remotel
 ## Linux socket path bounds
 
 The local socket remains alongside its owner-private state directory. Reject embedded NUL and paths exceeding the Linux pathname socket byte limit before initializing state, without exposing the rejected path in the validation error. Choose a shorter private state directory rather than silently moving the socket, truncating a pathname or changing permissions. Socket-bearing synthetic tests use unique owner-private short directories under /tmp and clean up their own resources, independent of TMPDIR. This is not a new remote interface or production authorization.
+
+
+## Mutual local peer and message checks
+
+Both the daemon and control client compare Linux SO_PEERCRED UID to their own effective UID. This does not authenticate one process against another process running as the same account, and does not implement GoreeCloud Identity. The client validates a bounded complete newline-delimited response, rejects unknown or duplicate/case-folded keys, missing decisions, contradictory response shapes, incomplete status lists, and mismatched synthetic notices before rendering. Untrusted peer error text is not displayed. The daemon rejects ambiguous request keys. These checks remain synthetic local development controls, not actual source-side processing authorization.

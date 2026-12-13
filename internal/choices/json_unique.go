@@ -106,3 +106,9 @@ func rejectDuplicateJSONKeys(data []byte) error {
 	}
 	return nil
 }
+
+// ValidateUniqueJSON rejects duplicate or case-fold-equivalent object keys,
+// excessive nesting and trailing values. Callers must bound input bytes first.
+func ValidateUniqueJSON(data []byte) error {
+	return rejectDuplicateJSONKeys(data)
+}

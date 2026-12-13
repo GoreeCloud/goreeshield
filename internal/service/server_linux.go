@@ -116,7 +116,12 @@ func (s Server) Run(ctx context.Context, ready chan<- struct{}) error {
 	}
 }
 
-func sameUser(conn *net.UnixConn) (bool, error) {
+// VerifyPeerUID checks the Linux kernel-reported peer identity in either
+// direction. Same-UID processes remain inside the synthetic trust boundary.
+func VerifyPeerUID(conn *net.UnixConn, expected uint32) (bool, error) {
+	if conn == nil {
+		return false, errors.New("local peer unavailable")
+	}
 	raw, err := conn.SyscallConn()
 	if err != nil {
 		return false, err
@@ -131,13 +136,13 @@ func sameUser(conn *net.UnixConn) (bool, error) {
 	if sockErr != nil {
 		return false, sockErr
 	}
-	return credential != nil && credential.Uid == uint32(os.Geteuid()), nil
+	return credential != nil && credential.Uid == expected, nil
 }
 
 func (s Server) handle(conn *net.UnixConn) {
 	defer conn.Close()
 	_ = conn.SetDeadline(time.Now().Add(2 * time.Second))
-	allowed, err := sameUser(conn)
+	allowed, err := VerifyPeerUID(conn, uint32(os.Geteuid()))
 	if err != nil || !allowed {
 		_ = json.NewEncoder(conn).Encode(Response{Error: "unauthorized peer"})
 		return
@@ -148,6 +153,10 @@ func (s Server) handle(conn *net.UnixConn) {
 	line, err := bufio.NewReader(io.LimitReader(conn, maxRequestBytes+1)).ReadBytes('\n')
 	if err != nil || len(line) > maxRequestBytes {
 		_ = json.NewEncoder(conn).Encode(Response{Error: "invalid or oversized request"})
+		return
+	}
+	if err := choices.ValidateUniqueJSON(line); err != nil {
+		_ = json.NewEncoder(conn).Encode(Response{Error: "invalid request"})
 		return
 	}
 	decoder := json.NewDecoder(bytes.NewReader(line))

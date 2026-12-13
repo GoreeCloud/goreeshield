@@ -11,7 +11,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/GoreeCloud/goreeshield/internal/testfixture"
 	"io"
 	"net"
 	"os"
@@ -22,6 +21,7 @@ import (
 	"time"
 
 	"github.com/GoreeCloud/goreeshield/internal/checkpoint"
+	"github.com/GoreeCloud/goreeshield/internal/testfixture"
 )
 
 type durableBoot struct {

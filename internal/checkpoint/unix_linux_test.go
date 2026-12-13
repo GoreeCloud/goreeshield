@@ -10,13 +10,14 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
-	"github.com/GoreeCloud/goreeshield/internal/testfixture"
 	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/GoreeCloud/goreeshield/internal/testfixture"
 )
 
 type subprocessHeadBoot struct {

@@ -5,7 +5,6 @@ package service
 import (
 	"context"
 	"encoding/json"
-	"github.com/GoreeCloud/goreeshield/internal/testfixture"
 	"net"
 	"os"
 	"path/filepath"
@@ -15,6 +14,7 @@ import (
 	"time"
 
 	"github.com/GoreeCloud/goreeshield/internal/choices"
+	"github.com/GoreeCloud/goreeshield/internal/testfixture"
 )
 
 func serveTest(t *testing.T) (Server, string, context.CancelFunc, <-chan error) {
@@ -186,5 +186,34 @@ func TestSocketPathBoundsBeforeStateCreation(t *testing.T) {
 	srv := Server{Store: choices.Store{Path: base + "/bad\x00/choices.json"}}
 	if path, err := srv.SocketPath(); err == nil || path != "" {
 		t.Fatal("NUL path accepted")
+	}
+}
+
+func TestPeerUIDAndAmbiguousRequest(t *testing.T) {
+	_, socket, cancel, done := serveTest(t)
+	defer func() {
+		cancel()
+		if err := <-done; err != nil {
+			t.Error(err)
+		}
+	}()
+	conn, err := net.DialUnix("unix", nil, &net.UnixAddr{Name: socket, Net: "unix"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	if ok, err := VerifyPeerUID(conn, uint32(os.Geteuid())); err != nil || !ok {
+		t.Fatal("same UID peer rejected")
+	}
+	if ok, err := VerifyPeerUID(conn, uint32(os.Geteuid())^1); err != nil || ok {
+		t.Fatal("wrong expected UID accepted")
+	}
+	_ = conn.SetDeadline(time.Now().Add(time.Second))
+	if _, err := conn.Write([]byte("{\"action\":\"status\",\"Action\":\"check\",\"purpose\":\"demo-local-metrics\"}\n")); err != nil {
+		t.Fatal(err)
+	}
+	var result Response
+	if err := json.NewDecoder(conn).Decode(&result); err != nil || result.OK || result.Allowed != nil {
+		t.Fatal("ambiguous request accepted")
 	}
 }
