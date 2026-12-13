@@ -69,9 +69,7 @@ func TestUnixHeadChild(t *testing.T) {
 			t.Fatal(err)
 		}
 		var request unixHeadRequest
-		decoder := json.NewDecoder(conn)
-		decoder.DisallowUnknownFields()
-		if err := decoder.Decode(&request); err == nil && request.Operation == "head" {
+		if err := testfixture.ReadHeadRequest(conn, &request); err == nil && request.Operation == "head" {
 			head := HeadProof{Statement: statement, Nonce: request.Nonce}
 			b, signErr := HeadSigningPayload(head)
 			if signErr == nil {
@@ -138,5 +136,48 @@ func TestUnixHeadProviderSeparateProcess(t *testing.T) {
 	_ = cmd.Wait()
 	if _, err := provider.CurrentHead(ctx, HeadRequest{ScopeDigest: boot.Scope, Nonce: sha256.Sum256([]byte("offline request"))}); !errors.Is(err, ErrHeadUnavailable) {
 		t.Fatalf("dead source process was accepted: %v", err)
+	}
+}
+
+func TestUnixHeadProviderRejectsOversizedAndAmbiguousResponses(t *testing.T) {
+	for _, tc := range []struct{ name, reply string }{
+		{"oversized", string(make([]byte, unixHeadMaxResponse+1))},
+		{"duplicate", `{"Nonce":[],"nonce":[]}`},
+		{"trailing", `{} {}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(testfixture.ShortSocketDir(t), "head.sock")
+			listener, err := net.Listen("unix", path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer listener.Close()
+			if err := os.Chmod(path, 0600); err != nil {
+				t.Fatal(err)
+			}
+			done := make(chan error, 1)
+			go func() {
+				conn, err := listener.Accept()
+				if err != nil {
+					done <- err
+					return
+				}
+				defer conn.Close()
+				var request unixHeadRequest
+				if err := testfixture.ReadHeadRequest(conn, &request); err != nil {
+					done <- err
+					return
+				}
+				_, err = conn.Write([]byte(tc.reply))
+				done <- err
+			}()
+			p := UnixHeadProvider{SocketPath: path, ExpectedUID: uint32(os.Geteuid())}
+			if _, err := p.CurrentHead(context.Background(), HeadRequest{ScopeDigest: [32]byte{1}, Nonce: [32]byte{2}}); !errors.Is(err, ErrHeadUnavailable) {
+				t.Fatal("invalid response accepted", err)
+			}
+			if err := <-done; err != nil {
+				t.Fatal(err)
+			}
+		})
 	}
 }

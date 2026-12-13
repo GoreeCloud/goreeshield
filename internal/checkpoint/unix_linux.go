@@ -3,6 +3,7 @@
 package checkpoint
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -12,6 +13,8 @@ import (
 	"path/filepath"
 	"syscall"
 	"time"
+
+	"github.com/GoreeCloud/goreeshield/internal/choices"
 )
 
 const unixHeadMaxResponse = 4096
@@ -75,7 +78,19 @@ func (p UnixHeadProvider) CurrentHead(ctx context.Context, request HeadRequest) 
 	if err := json.NewEncoder(conn).Encode(unixHeadRequest{Operation: "head", Scope: request.ScopeDigest, Nonce: request.Nonce}); err != nil {
 		return HeadProof{}, ErrHeadUnavailable
 	}
-	decoder := json.NewDecoder(io.LimitReader(conn, unixHeadMaxResponse+1))
+	// Exactly one request per connection. Half-close so the responder can
+	// consume the entire bounded request before answering and closing.
+	if err := unixConn.CloseWrite(); err != nil {
+		return HeadProof{}, ErrHeadUnavailable
+	}
+	payload, err := io.ReadAll(io.LimitReader(conn, unixHeadMaxResponse+1))
+	if err != nil || len(payload) > unixHeadMaxResponse || bounded.Err() != nil {
+		return HeadProof{}, ErrHeadUnavailable
+	}
+	if err := choices.ValidateUniqueJSON(payload); err != nil {
+		return HeadProof{}, ErrHeadUnavailable
+	}
+	decoder := json.NewDecoder(bytes.NewReader(payload))
 	decoder.DisallowUnknownFields()
 	var response HeadProof
 	if err := decoder.Decode(&response); err != nil {

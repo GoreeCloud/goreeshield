@@ -37,3 +37,8 @@ This branch does **not** create a production daemon, start a persistent service,
 `SO_PEERCRED` identifies an OS user for one local socket connection; it does not authenticate the source's semantic claims or protect against a compromised process under the allowed UID. Filesystem checks are subject to same-UID path races. A caller that accepts a public key from an unauthenticated peer cannot establish independent trust. Production needs an independently provisioned source UID and key, audited key rotation/revocation, authenticated source-owned history, scoped authorization, bounded concurrency and lifecycle controls.
 
 No private production keys, real personal records, live privacy-rights fulfillment, independent signed receipt or production availability guarantee is provided. Keep all prototype PRs draft until security review and live source integration.
+
+
+### Bounded one-request exchange
+
+The test-only source processes consume a complete request through EOF before replying. The client half-closes its write side after encoding, reads a bounded response through EOF, and rejects duplicate/case-folded keys and oversized responses. No timeout, transport failure, invalid response or untrusted signature can be interpreted as verification success. This is a synthetic protocol refinement, not a production network contract.

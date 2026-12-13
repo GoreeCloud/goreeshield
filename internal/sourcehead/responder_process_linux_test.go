@@ -81,9 +81,8 @@ func TestDurableSourceHeadChild(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_ = conn.SetDeadline(time.Now().Add(2 * time.Second))
 		var request durableWireRequest
-		if err := json.NewDecoder(conn).Decode(&request); err == nil && request.Operation == "head" {
+		if err := testfixture.ReadHeadRequest(conn, &request); err == nil && request.Operation == "head" {
 			head, replyErr := responder.Respond(context.Background(), checkpoint.HeadRequest{
 				ScopeDigest: request.Scope, Nonce: request.Nonce,
 			})
