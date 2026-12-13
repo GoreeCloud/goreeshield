@@ -43,7 +43,7 @@ GoreeShield also does not replace each application's duty to protect data, imple
 
 ## Current engineering status and release boundary
 
-The protected `main` branch contains GoreeShield product and governance documentation, **not the implementation of a running privacy service**. The Linux-local, synthetic **Choices** implementation remains under dependency-ordered review in draft pull requests. The current [owner-held state hardening draft #44](https://github.com/GoreeCloud/goreeshield/pull/44) is stacked on [state-validation redaction draft #41](https://github.com/GoreeCloud/goreeshield/pull/41); neither is a released deployment. Their prototype tests are useful code evidence, not evidence that GoreeShield is actively enforcing privacy choices for other products.
+This source tree includes the Linux-local synthetic Choices prototype: a read-only same-user Unix socket service, explicit consent decisions, scoped instance/tenant/subject fixtures, source-owned synthetic outcome reconciliation and Privacy Decision Receipts. It is not a production service or authenticated real-product integration. The source ancestry retains the existing draft-chain work through [#55](https://github.com/GoreeCloud/goreeshield/pull/55); separate feature branches retain their own review boundaries.
 
 Promotion must preserve **GoreeShield's privacy responsibility**, distinct from Wardveil cybersecurity. Review each dependent draft and its exact-head CI before merging. Verify, on an authorized target, authenticated tenant/subject binding, default-deny purpose-specific consent, withdrawal reaching each source-owning processor, privacy-minimized outcome receipts, strict file ownership and path-race controls, corruption and rollback detection, operational recovery, and controlled integration with GoreeCloud Identity and Mesh. Maintain the [privacy architecture issue #3](https://github.com/GoreeCloud/goreeshield/issues/3), [native MVP issue #4](https://github.com/GoreeCloud/goreeshield/issues/4), and [Choices issue #5](https://github.com/GoreeCloud/goreeshield/issues/5) until their individual acceptance criteria are independently verified.
 
@@ -59,6 +59,12 @@ The governing requirements and documentation authority reside in the authorized 
 
 The [original foundation vision](docs/vision.md), [feature-family exploration](docs/feature-families.md), [architecture](docs/architecture.md), [privacy requirements](docs/privacy-model.md), and [roadmap](docs/roadmap.md) are historical October 25 design drafts. They are retained as provenance, not current approval or evidence of implemented capabilities. Current governance, licensing, the six-platform MIPS roster, and the [promotion gates](docs/promotion-gates.md) take precedence. The current planned modules are Privacy Center, Choices, Exposure, Tracker Defense, Footprint, Disclosure, Receipts, Lifecycle, and Privacy Intelligence. These are development areas, not separate products or deployed features. Keep the existing implementation chain under dependency-ordered review.
 
+## Linux development prototype
+
+See [local service](docs/local-service.md), [threat model](docs/threat-model.md), [instance-bound consent](docs/instance-bound-consent.md), and [Privacy Decision Receipt](docs/privacy-decision-receipt.md). The service has no remote listener or real-data processing endpoint. An approved operator must independently configure any future deployment; no bundled owner endpoint or credential.
+
+Run the development checks with Go 1.27.4: `go test -race ./...`, `go vet ./...`, and `GOOS=linux GOARCH=amd64 go build ./cmd/...`. These checks do not establish installation, runtime integration or release acceptance.
+
 ## Verification standard
 
 Before claiming a privacy capability is functional, verify its implementation and representative behavior, including correct allowed/denied data flows, consent and preference changes, service-side enforcement, failure handling, accessibility, and appropriate privacy-preserving audit evidence.
@@ -67,4 +73,4 @@ Do not treat a README, mock UI, placeholder API, or future integration plan as a
 
 ## License
 
-The GoreeCloud-controlled source and documentation currently contained in this repository are provided under the [Apache License, Version 2.0](LICENSE). The existing `main` branch currently contains product and engineering documentation, not an operational privacy service; experimental Choices code in separate unmerged pull requests is subject to independent dependency, provenance, contributor-rights and acceptance review before incorporation. Any future third-party code, licensed content, data, icons, fonts or dependencies retain their separate applicable licenses and notices.
+The GoreeCloud-controlled source and documentation currently contained in this repository are provided under the [Apache License, Version 2.0](LICENSE). The experimental Choices code remains subject to dependency, provenance, contributor-rights and acceptance review before release. Any future third-party code, licensed content, data, icons, fonts or dependencies retain their separate applicable licenses and notices.
