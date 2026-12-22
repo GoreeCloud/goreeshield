@@ -25,7 +25,7 @@ import (
 )
 
 const (
-	Secret    = "made-up-secret-for-tests-of-shield-api"
+	Secret    = "synthetic/synthetic+synthetic=synthetic" // must be form-encoded when sent
 	App       = "shield-app"
 	Program   = "shield-worker"
 	WebApp    = "shield-web"
@@ -98,7 +98,7 @@ func (i *Issuer) serve(w http.ResponseWriter, r *http.Request) {
 		out = jose.JSONWebKeySet{Keys: []jose.JSONWebKey{{Key: &i.key.PublicKey, KeyID: "current", Algorithm: "RS256", Use: "sig"}}}
 	case "introspect":
 		i.checks++
-		if _, password, _ := r.BasicAuth(); i.down || password != "synthetic+secret" {
+		if _, password, _ := r.BasicAuth(); i.down || password != url.QueryEscape(Secret) {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
