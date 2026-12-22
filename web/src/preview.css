@@ -6,6 +6,9 @@ body { margin: 0; }
 .identity .icon { color: var(--gc-brand); display: inline-flex; }
 .icon svg { inline-size: var(--gc-icon-lg); block-size: var(--gc-icon-lg); }
 
+.account { display: flex; align-items: center; gap: var(--gc-space-3); min-inline-size: 0; }
+.account-name { overflow: hidden; max-inline-size: 16ch; color: var(--gc-text-soft); text-overflow: ellipsis; white-space: nowrap; }
+
 nav { display: flex; gap: var(--gc-space-1); }
 .shell nav a { display: inline-flex; align-items: center; min-block-size: var(--gc-touch-min); padding-inline: var(--gc-space-4); color: var(--gc-text-soft); font-weight: 650; text-decoration: none; border-block-end: 3px solid transparent; }
 .shell nav a:hover { color: var(--gc-text); }
@@ -47,6 +50,7 @@ h1, h2, h3 { margin: 0; }
 
 @media (max-width: 600px) {
   .shell > header nav { order: 3; inline-size: 100%; }
+  .account-name { max-inline-size: 10ch; }
   .content { padding-block-start: var(--gc-space-5); }
   .purposes .gc-button, .actions .gc-button { inline-size: 100%; }
   .gc-details-list dt { padding-block-end: 0; }

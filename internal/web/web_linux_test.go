@@ -248,8 +248,13 @@ func TestTokensAndNamesStayOnTheServer(t *testing.T) {
 	b.allow(metrics)
 	b.allowed(metrics)
 	b.api(200, "POST", "sign-out", `{}`)
-	seen := b.seen.String()
-	for _, private := range []string{"eyJ", "refresh-", issuertest.People["alex"], "alex", issuertest.WebSecret, issuertest.Secret, f.root, "instance-"} {
+	// The session check names the person to themselves. Nothing else may.
+	seen, named := b.seen.String(), `"mode":"signed-in","token":"`+b.token+`","account":"alex"}`
+	if strings.Count(seen, "alex") != 1 || strings.Count(seen, named) != 1 {
+		t.Fatal("the account name left the session check")
+	}
+	seen = strings.Replace(seen, named, "", 1)
+	for _, private := range []string{"eyJ", "refresh-", issuertest.People["alex"], issuertest.WebSecret, issuertest.Secret, f.root, "instance-"} {
 		if strings.Contains(seen, private) {
 			t.Fatalf("the page received %q", private)
 		}
@@ -404,6 +409,57 @@ func TestPageOfOnePersonCannotActForTheNext(t *testing.T) {
 	b.api(403, "POST", "withdraw-all", `{}`)
 	b.session()
 	b.allowed()
+}
+
+func TestAccountNameIsOnlyForReading(t *testing.T) {
+	f := setup(t)
+	b := f.signedIn("alex")
+	if got := b.session().Account; got != "alex" {
+		t.Fatal("wrong account name", got)
+	}
+	b.allow(metrics)
+	b.api(200, "POST", "sign-out", `{}`)
+	if b.session().Account != "" {
+		t.Fatal("a signed-out page still names somebody")
+	}
+	for name, claim := range map[string]any{
+		"missing":      nil,
+		"not text":     7,
+		"line break":   "alex\nblair",
+		"direction":    "alex\u202eriahlb",
+		"far too long": strings.Repeat("a", 256),
+	} {
+		f.issuer.Tamper(func(kind string, c issuertest.Claims) {
+			if kind != "id" {
+				return
+			}
+			c["preferred_username"] = claim
+			if claim == nil {
+				delete(c, "preferred_username")
+			}
+		})
+		visitor := f.browser()
+		callback := visitor.approve(visitor.start(false), "alex")
+		if name == "not text" {
+			visitor.follow(callback, "/#sign-in-failed")
+			continue
+		}
+		visitor.follow(callback, "/")
+		if got := visitor.session().Account; got != "" {
+			t.Errorf("%s: showed %q", name, got)
+		}
+	}
+	// Somebody else's name does not open somebody else's choices.
+	f.issuer.Tamper(func(kind string, c issuertest.Claims) {
+		if kind == "id" {
+			c["preferred_username"] = "alex"
+		}
+	})
+	blair := f.signedIn("blair")
+	if blair.session().Account != "alex" {
+		t.Fatal("the test did not change the name")
+	}
+	blair.allowed()
 }
 
 func TestOnlyThisSiteCanAct(t *testing.T) {

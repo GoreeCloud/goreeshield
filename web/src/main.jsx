@@ -105,7 +105,7 @@ function About({preview}) {
       ? 'This preview runs only on this computer with made-up purposes. It does not sign you in, read personal data, contact other services, or control real applications. Closing the server clears every choice.'
       : 'Your choices are kept on this GoreeShield server and only you can see or change them here. The purposes are still made-up examples, so no real application follows them yet.'}</p>
     <dl className="gc-details-list">
-      <dt>Version</dt><dd>0.3.0 development preview</dd>
+      <dt>Version</dt><dd>0.4.0 development preview</dd>
       <dt>Design system</dt><dd>GoreeCloud UI 1.1.0 (MIT)</dd>
       <dt>License</dt><dd>Apache-2.0</dd>
       <dt>Bugs and known issues</dt><dd>github.com/GoreeCloud/goreeshield/issues</dd>
@@ -227,7 +227,10 @@ function App() {
       <div className="identity"><Icon name="shield"/><strong>GoreeShield</strong></div>
       <nav aria-label="Privacy Center">{VIEWS.map(([id, label]) => <a key={id} href={'#' + id} aria-current={view === id ? 'page' : undefined}>{label}</a>)}</nav>
       {session?.mode === 'signed-in'
-        ? <button type="button" className="gc-button gc-button--outline gc-button--sm" disabled={busy} onClick={endSession}>Sign out</button>
+        ? <div className="account">
+          {session.account && <span className="account-name" title={session.account}><span className="sr-only">Signed in as </span>{session.account}</span>}
+          <button type="button" className="gc-button gc-button--outline gc-button--sm" disabled={busy} onClick={endSession}>Sign out</button>
+        </div>
         : <span className="gc-badge">{preview ? 'Preview · made-up data' : 'Development'}</span>}
     </header>
     <main id="main" className="gc-container content" tabIndex="-1">

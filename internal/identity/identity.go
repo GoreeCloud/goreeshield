@@ -1,7 +1,7 @@
 // Package identity connects GoreeShield to GoreeCloud Identity.
 //
-// It applies Identity's service access-token profile through Mesh's verifier,
-// imported at an exact revision. Every check asks Identity whether the token is
+// It applies Identity's service access-token profile through Identity's own
+// shared module, imported at an exact revision. Every check asks Identity whether the token is
 // still live, because privacy choices are personal data. Development only: no
 // real issuer, client or credential is configured.
 package identity
@@ -15,7 +15,7 @@ import (
 	"slices"
 	"time"
 
-	mesh "github.com/GoreeCloud/mesh/examples/mesh-identity-go"
+	"github.com/GoreeCloud/identity/integrations/oidc/accesstoken"
 
 	"github.com/GoreeCloud/goreeshield/internal/authz"
 )
@@ -39,7 +39,7 @@ type Config struct {
 }
 
 type liveVerifier interface {
-	VerifyOnline(ctx context.Context, token, scope string) (mesh.Principal, error)
+	VerifyOnline(ctx context.Context, token, scope string) (accesstoken.Principal, error)
 }
 
 // Connection verifies people for one Identity Space and one instance.
@@ -50,18 +50,18 @@ type Connection struct {
 }
 
 // Connect reads the issuer's metadata. Every client is registered as a person's
-// app, so Mesh's verifier refuses service accounts: a privacy choice belongs to
+// app, so the verifier refuses service accounts: a privacy choice belongs to
 // a person, not to a program acting for itself.
 func Connect(ctx context.Context, c Config) (*Connection, error) {
 	if c.Instance == "" || len(c.Clients) == 0 {
 		return nil, ErrConfiguration
 	}
-	callers := map[string]mesh.CallerType{}
+	callers := map[string]accesstoken.CallerType{}
 	for _, id := range c.Clients {
-		callers[id] = mesh.Person
+		callers[id] = accesstoken.Person
 	}
-	live, err := mesh.Connect(ctx, mesh.Config{Issuer: c.Issuer, Audience: Audience, Secret: c.Secret, Callers: callers, RootCAs: c.RootCAs})
-	if errors.Is(err, mesh.ErrConfiguration) {
+	live, err := accesstoken.Connect(ctx, accesstoken.Config{Issuer: c.Issuer, Audience: Audience, Secret: c.Secret, Callers: callers, RootCAs: c.RootCAs})
+	if errors.Is(err, accesstoken.ErrConfiguration) {
 		return nil, ErrConfiguration
 	}
 	if err != nil {
@@ -97,11 +97,11 @@ type scoped struct {
 // Verify implements authz.Verifier. Errors never carry token data.
 func (s scoped) Verify(ctx context.Context, token string) (authz.Claims, error) {
 	p, err := s.live.VerifyOnline(ctx, token, s.scope)
-	var denied *mesh.Denied
-	if errors.As(err, &denied) && denied.Code == mesh.Unavailable {
+	var denied *accesstoken.Denied
+	if errors.As(err, &denied) && denied.Code == accesstoken.Unavailable {
 		return authz.Claims{}, authz.ErrUnavailable
 	}
-	if err != nil || p.Issuer != s.issuer || p.CallerType != mesh.Person || !slices.Contains(p.Scopes, s.scope) {
+	if err != nil || p.Issuer != s.issuer || p.CallerType != accesstoken.Person || !slices.Contains(p.Scopes, s.scope) {
 		return authz.Claims{}, authz.ErrDenied
 	}
 	return authz.Claims{

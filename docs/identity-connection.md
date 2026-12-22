@@ -18,7 +18,7 @@ Only a signed-in person using a listed app is accepted. Service accounts are ref
 
 ## How a call is decided
 
-1. Mesh's verifier checks the token's signature, issuer, audience, type, lifetime, app and scope.
+1. Identity's shared module checks the token's signature, issuer, audience, type, lifetime, app and scope.
 2. It asks Identity whether the token is still live. This happens on every call, including reads.
 3. GoreeShield opens the choices of the person named by the verified token. A request cannot name a person, Space or instance.
 4. Allowing a purpose also needs the digest from the [Privacy Impact Preview](privacy-center-preview.md#privacy-impact-preview). A withdrawal does not.
@@ -37,15 +37,15 @@ The stores still belong to one Linux account. File names do not contain the pers
 
 | Package | Purpose |
 | --- | --- |
-| `internal/identity` | Connects Mesh's verifier to GoreeShield's `authz` check |
+| `internal/identity` | Connects Identity's shared module to GoreeShield's `authz` check |
 | `internal/personal` | View, explain, allow and withdraw for the verified person |
 | `cmd/goreeshield-identity-check` | Test service for Identity's disposable engine. Accepts only that loopback issuer. Never deploy it |
 
-Mesh's verifier is imported from `examples/mesh-identity-go` at an exact revision recorded in `go.mod` and `go.sum`. It is Apache-2.0 and uses go-jose 4.1.9, also Apache-2.0. Mesh has not published it as a stable library, so review changes before moving the revision. Both Mesh lines in `go.mod` must name the same revision.
+The checks come from Identity's [shared Go module](https://github.com/GoreeCloud/identity/tree/main/integrations/oidc/accesstoken), at an exact revision recorded in `go.mod` and `go.sum`. It is Apache-2.0 and uses go-jose 4.1.9, also Apache-2.0. It has no stable release yet, so review changes before moving the revision.
 
 ## Still needed before real use
 
 - Signed client assertions instead of a shared secret for GoreeShield's own credential.
-- A network service with rate limits, and encrypted storage with tested backup and restore.
+- Encrypted storage. The [web service](signed-in-privacy-center.md) has request limits, and tested backup and restore.
 - Enforcement by the application that owns the data.
 - Real app registration and a deployed issuer, each with its own approval.
