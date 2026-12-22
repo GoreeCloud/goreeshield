@@ -25,6 +25,7 @@ import (
 
 	"github.com/GoreeCloud/goreeshield/internal/identity/issuertest"
 	"github.com/GoreeCloud/goreeshield/internal/scoped"
+	"github.com/GoreeCloud/identity/integrations/oidc/accesstoken"
 )
 
 type files struct {
@@ -41,6 +42,15 @@ func (f *files) write(name, body string, mode os.FileMode) string {
 		f.t.Fatal(err)
 	}
 	if err := os.Chmod(path, mode); err != nil { // the umask may have narrowed it
+		f.t.Fatal(err)
+	}
+	return path
+}
+
+func (f *files) key(name string, key *accesstoken.ClientKey) string {
+	f.t.Helper()
+	path := filepath.Join(f.dir, name)
+	if err := key.Save(path); err != nil {
 		f.t.Fatal(err)
 	}
 	return path
@@ -88,9 +98,9 @@ func setup(t *testing.T) *files {
 		"public_url": "https://" + address, "listen": address,
 		"tls_certificate": f.write("site.crt", block("CERTIFICATE", cert), 0o644), "tls_key": f.write("site.key", block("PRIVATE KEY", private), 0o600),
 		"issuer": issuer.Space("personal"), "issuer_ca": f.write("issuer.crt", block("CERTIFICATE", issuer.Certificate().Raw), 0o644),
-		"client_id": issuertest.WebApp, "client_secret_file": f.write("client.secret", issuertest.WebSecret+"\n", 0o600),
-		"api_secret_file": f.write("api.secret", strings.Repeat("a", 48), 0o600),
-		"instance":        "home", "data_directory": filepath.Join(f.dir, "choices"), "assets": page,
+		"client_id": issuertest.WebApp, "client_key_file": f.key("client.key", issuer.WebKey),
+		"api_key_file": f.key("api.key", issuer.APIKey),
+		"instance":     "home", "data_directory": filepath.Join(f.dir, "choices"), "assets": page,
 	}
 	return f
 }
@@ -134,8 +144,8 @@ func TestIncompleteOrUnsafeSettingsStopTheService(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), message) {
 			t.Errorf("%s: %v", name, err)
 		}
-		if err != nil && (strings.Contains(err.Error(), issuertest.WebSecret) || strings.Contains(err.Error(), f.dir)) {
-			t.Errorf("%s: message discloses a secret or path", name)
+		if err != nil && (strings.Contains(err.Error(), "PRIVATE") || strings.Contains(err.Error(), f.dir)) {
+			t.Errorf("%s: message discloses a key or path", name)
 		}
 	}
 	for name := range f.settings {
@@ -152,11 +162,12 @@ func TestIncompleteOrUnsafeSettingsStopTheService(t *testing.T) {
 		"unnamed address":   {"listen", ":8443", "one IP address"},
 		"host name":         {"listen", "localhost:8443", "one IP address"},
 		"unknown setting":   {"debug", "true", "unknown"},
-		"shared secret":     {"client_secret_file", f.write("shared", strings.Repeat("s", 40), 0o644), "only by this account"},
-		"short secret":      {"api_secret_file", f.write("short", "secret", 0o600), "at least 32"},
-		"two-line secret":   {"api_secret_file", f.write("lines", strings.Repeat("s", 40)+"\nmore", 0o600), "one secret"},
-		"missing secret":    {"api_secret_file", filepath.Join(f.dir, "absent"), "cannot open"},
-		"relative secret":   {"api_secret_file", "api.secret", "absolute"},
+		"shared key file":   {"client_key_file", f.write("shared", "x", 0o644), "only by this account"},
+		"not a key":         {"api_key_file", f.write("text", "not a key", 0o600), "not a P-256 key"},
+		"one key for both":  {"api_key_file", f.settings["client_key_file"], "different keys"},
+		"old setting":       {"client_secret_file", f.settings["client_key_file"], "unknown"},
+		"missing key":       {"api_key_file", filepath.Join(f.dir, "absent"), "cannot open"},
+		"relative key":      {"api_key_file", "api.key", "absolute"},
 		"shared TLS key":    {"tls_key", f.write("open.key", "x", 0o644), "only by this account"},
 		"wrong TLS key":     {"tls_key", f.write("wrong.key", "x", 0o600), "do not work together"},
 		"not a certificate": {"issuer_ca", f.write("junk", "x", 0o600), "not a certificate"},
@@ -169,12 +180,12 @@ func TestIncompleteOrUnsafeSettingsStopTheService(t *testing.T) {
 		expect(name, f.config(s), tc.message)
 	}
 	link := filepath.Join(f.dir, "link")
-	if err := os.Symlink(f.settings["client_secret_file"], link); err != nil {
+	if err := os.Symlink(f.settings["client_key_file"], link); err != nil {
 		t.Fatal(err)
 	}
 	s := maps.Clone(f.settings)
-	s["client_secret_file"] = link
-	expect("linked secret", f.config(s), "cannot open")
+	s["client_key_file"] = link
+	expect("linked key", f.config(s), "cannot open")
 	expect("repeated setting", f.write("twice.json", `{"instance":"a","Instance":"b"}`, 0o600), "repeated")
 	if err := run(t.Context(), nil, io.Discard); err == nil {
 		t.Error("started without settings")
@@ -201,7 +212,7 @@ func TestExitCodeSaysWhetherToRetry(t *testing.T) {
 		"Identity is down": {"issuer", "https://" + gone.Addr().String() + "/realms/personal", 1},
 		"bad address":      {"listen", "0.0.0.0:1", 78},
 		"bad issuer":       {"issuer", "http://127.0.0.1/realms/personal", 78},
-		"missing secret":   {"api_secret_file", filepath.Join(f.dir, "absent"), 78},
+		"missing key":      {"api_key_file", filepath.Join(f.dir, "absent"), 78},
 	} {
 		s := maps.Clone(f.settings)
 		s[tc.field] = tc.value

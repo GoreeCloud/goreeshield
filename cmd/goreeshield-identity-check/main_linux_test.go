@@ -46,8 +46,11 @@ func TestConversation(t *testing.T) {
 		}
 		return r
 	}
-	root := filepath.Join(dir, "choices")
-	ask(config{Issuer: issuer.Space("test"), Secret: issuertest.Secret, CAFile: cert, Instance: "test-home", Directory: root, Clients: []string{issuertest.App}})
+	root, keyFile := filepath.Join(dir, "choices"), filepath.Join(dir, "api.key")
+	if err := issuer.APIKey.Save(keyFile); err != nil {
+		t.Fatal(err)
+	}
+	ask(config{Issuer: issuer.Space("test"), Key: keyFile, CAFile: cert, Instance: "test-home", Directory: root, Clients: []string{issuertest.App}})
 	if seen.String() != "{\"ready\":true}\n" {
 		t.Fatal("unexpected ready message", seen.String())
 	}
@@ -69,7 +72,7 @@ func TestConversation(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
-	for _, private := range []string{token, issuertest.Secret, "11111111", root} {
+	for _, private := range []string{token, keyFile, "PRIVATE", "11111111", root} {
 		if strings.Contains(seen.String(), private) {
 			t.Fatal("reply disclosed private input")
 		}

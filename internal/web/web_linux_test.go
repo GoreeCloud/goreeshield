@@ -45,8 +45,8 @@ func setup(t *testing.T) *fixture {
 }
 
 func (f *fixture) config() Config {
-	return Config{PublicURL: f.site.URL, Issuer: f.issuer.Space("personal"), ClientID: issuertest.WebApp, ClientSecret: issuertest.WebSecret,
-		APISecret: issuertest.Secret, Instance: "home", Directory: f.root, RootCAs: f.issuer.Roots(),
+	return Config{PublicURL: f.site.URL, Issuer: f.issuer.Space("personal"), ClientID: issuertest.WebApp, ClientKey: f.issuer.WebKey,
+		APIKey: f.issuer.APIKey, Instance: "home", Directory: f.root, RootCAs: f.issuer.Roots(),
 		Files: map[string][]byte{"/": []byte("<html>page</html>"), "/assets/app.js": []byte("// page")}}
 }
 
@@ -254,7 +254,7 @@ func TestTokensAndNamesStayOnTheServer(t *testing.T) {
 		t.Fatal("the account name left the session check")
 	}
 	seen = strings.Replace(seen, named, "", 1)
-	for _, private := range []string{"eyJ", "refresh-", issuertest.People["alex"], issuertest.WebSecret, issuertest.Secret, f.root, "instance-"} {
+	for _, private := range []string{"eyJ", "refresh-", issuertest.People["alex"], "client_assertion", f.root, "instance-"} {
 		if strings.Contains(seen, private) {
 			t.Fatalf("the page received %q", private)
 		}
@@ -621,6 +621,93 @@ func TestRenewalAndOutage(t *testing.T) {
 	}
 }
 
+func TestKeysAreReplacedWithoutAnInterruption(t *testing.T) {
+	f := setup(t)
+	f.issuer.SetLifetime(10) // always close to expiry, so every call renews
+	old := f.signedIn("alex")
+	old.allow(metrics)
+
+	// Both keys are registered while the service moves over.
+	app, api := issuertest.NewKey(t), issuertest.NewKey(t)
+	f.issuer.Register(t, issuertest.WebApp, f.issuer.WebKey, app)
+	f.issuer.Register(t, "shield-api", f.issuer.APIKey, api)
+	old.allowed(metrics)
+
+	// Then only the new ones. A service still on the old key cannot tell who is
+	// signed in, so it shows nothing, but it signs nobody out by mistake.
+	f.issuer.Register(t, issuertest.WebApp, app)
+	old.api(503, "GET", "choices", "")
+	f.issuer.Register(t, issuertest.WebApp, f.issuer.WebKey, app)
+	old.allowed(metrics)
+	f.issuer.Register(t, "shield-api", api)
+	old.api(503, "GET", "choices", "")
+
+	f.issuer.Register(t, issuertest.WebApp, app)
+	f.issuer.WebKey, f.issuer.APIKey = app, api
+	f.restart()
+	b := f.signedIn("alex")
+	b.allowed(metrics)
+	before := f.issuer.RefreshCount()
+	b.api(200, "POST", "sign-out", `{}`)
+	if f.issuer.RefreshCount() != before-1 {
+		t.Fatal("sign-out did not reach Identity with the new key")
+	}
+}
+
+func TestEveryRequestToIdentityCarriesItsOwnProof(t *testing.T) {
+	var forms []url.Values
+	read := -1 // size of the body sent with the last GET
+	server := httptest.NewTLSServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			body, _ := io.ReadAll(r.Body)
+			read = len(body)
+		}
+		_ = r.ParseForm()
+		if r.Header.Get("Authorization") != "" {
+			t.Error("a password was sent")
+		}
+		forms = append(forms, r.PostForm)
+	}))
+	defer server.Close()
+	roots := x509.NewCertPool()
+	roots.AddCert(server.Certificate())
+	client := identityClient(Config{RootCAs: roots, ClientKey: issuertest.NewKey(t), ClientID: "shield-web", Issuer: server.URL})
+	send := func(method, body string) error {
+		r, _ := http.NewRequest(method, server.URL+"/token", strings.NewReader(body))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.SetBasicAuth("shield-web", "left over")
+		if method == "GET" {
+			r.Header.Del("Authorization")
+		}
+		response, err := client.Do(r)
+		if err == nil {
+			_ = response.Body.Close()
+		}
+		return err
+	}
+	for _, body := range []string{"grant_type=refresh_token&refresh_token=a%2Bb&client_secret=x", "token=c", ""} {
+		if err := send("POST", body); err != nil {
+			t.Fatal(err)
+		}
+	}
+	proofs := map[string]bool{}
+	for _, form := range forms {
+		proofs[form.Get("client_assertion")] = true
+		if form.Get("client_id") != "shield-web" || form.Has("client_secret") || len(form["client_assertion"]) != 1 {
+			t.Fatal("wrong form", form)
+		}
+	}
+	if len(forms) != 3 || len(proofs) != 3 || proofs[""] || forms[0].Get("refresh_token") != "a+b" || forms[1].Get("token") != "c" {
+		t.Fatal("each request needs its own proof", len(forms), len(proofs))
+	}
+	if err := send("GET", ""); err != nil || read != 0 {
+		t.Fatal("a proof was sent where none is needed", err)
+	}
+	if send("POST", "a=%zz") == nil || send("POST", "a="+strings.Repeat("b", maxForm)) == nil || len(forms) != 4 {
+		t.Fatal("an unusable form was sent")
+	}
+}
+
 func TestDisabledAccountStopsAtTheNextCall(t *testing.T) {
 	f := setup(t)
 	alex, blair := f.signedIn("alex"), f.signedIn("blair")
@@ -680,8 +767,9 @@ func TestConfigurationIsCompleteOrRefused(t *testing.T) {
 		"untrusted issuer":     func(c *Config) { c.RootCAs = nil },
 		"no client":            func(c *Config) { c.ClientID = "" },
 		"client is the API":    func(c *Config) { c.ClientID = "shield-api" },
-		"no client secret":     func(c *Config) { c.ClientSecret = "" },
-		"no API secret":        func(c *Config) { c.APISecret = "" },
+		"no app key":           func(c *Config) { c.ClientKey = nil },
+		"no API key":           func(c *Config) { c.APIKey = nil },
+		"one key for both":     func(c *Config) { c.APIKey = c.ClientKey },
 		"no instance":          func(c *Config) { c.Instance = "" },
 		"no page":              func(c *Config) { c.Files = nil },
 		"relative data folder": func(c *Config) { c.Directory = "choices" },
@@ -706,7 +794,8 @@ func TestCredentialsNeverFollowARedirect(t *testing.T) {
 	defer server.Close()
 	roots := x509.NewCertPool()
 	roots.AddCert(server.Certificate())
-	response, err := identityClient(roots).Post(server.URL+"/token", "text/plain", strings.NewReader("secret"))
+	response, err := identityClient(Config{RootCAs: roots, ClientKey: issuertest.NewKey(t), ClientID: "shield-web", Issuer: server.URL}).
+		Post(server.URL+"/token", "application/x-www-form-urlencoded", strings.NewReader("code=private"))
 	if err != nil {
 		t.Fatal(err)
 	}

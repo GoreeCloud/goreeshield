@@ -26,23 +26,24 @@ import (
 	"github.com/GoreeCloud/goreeshield/internal/scoped"
 	"github.com/GoreeCloud/goreeshield/internal/web"
 	"github.com/GoreeCloud/goreeshield/internal/webui"
+	"github.com/GoreeCloud/identity/integrations/oidc/accesstoken"
 )
 
 // settings has no defaults. A missing or unknown field stops the service, so it
 // can never fall back to somebody else's server.
 type settings struct {
-	PublicURL        string `json:"public_url"`
-	Listen           string `json:"listen"`
-	TLSCertificate   string `json:"tls_certificate"`
-	TLSKey           string `json:"tls_key"`
-	Issuer           string `json:"issuer"`
-	IssuerCA         string `json:"issuer_ca"` // optional
-	ClientID         string `json:"client_id"`
-	ClientSecretFile string `json:"client_secret_file"`
-	APISecretFile    string `json:"api_secret_file"`
-	Instance         string `json:"instance"`
-	DataDirectory    string `json:"data_directory"`
-	Assets           string `json:"assets"`
+	PublicURL      string `json:"public_url"`
+	Listen         string `json:"listen"`
+	TLSCertificate string `json:"tls_certificate"`
+	TLSKey         string `json:"tls_key"`
+	Issuer         string `json:"issuer"`
+	IssuerCA       string `json:"issuer_ca"` // optional
+	ClientID       string `json:"client_id"`
+	ClientKeyFile  string `json:"client_key_file"`
+	APIKeyFile     string `json:"api_key_file"`
+	Instance       string `json:"instance"`
+	DataDirectory  string `json:"data_directory"`
+	Assets         string `json:"assets"`
 }
 
 func readFile(path string, private bool) ([]byte, error) {
@@ -69,16 +70,15 @@ func readFile(path string, private bool) ([]byte, error) {
 	return b, nil
 }
 
-func secret(path string) (string, error) {
-	b, err := readFile(path, true)
+func clientKey(path string) (*accesstoken.ClientKey, error) {
+	if _, err := readFile(path, true); err != nil {
+		return nil, err
+	}
+	key, err := accesstoken.LoadClientKey(path)
 	if err != nil {
-		return "", err
+		return nil, fmt.Errorf("%s is not a P-256 key made by client-key", filepath.Base(path))
 	}
-	value := strings.TrimSuffix(string(b), "\n")
-	if len(value) < 32 || strings.ContainsAny(value, " \t\r\n") {
-		return "", fmt.Errorf("%s must hold one secret of at least 32 characters", filepath.Base(path))
-	}
-	return value, nil
+	return key, nil
 }
 
 func load(path string) (settings, web.Config, error) {
@@ -93,7 +93,7 @@ func load(path string) (settings, web.Config, error) {
 		return s, web.Config{}, errors.New("the settings file has unknown, repeated or invalid fields")
 	}
 	for name, value := range map[string]string{"public_url": s.PublicURL, "listen": s.Listen, "tls_certificate": s.TLSCertificate, "tls_key": s.TLSKey,
-		"issuer": s.Issuer, "client_id": s.ClientID, "client_secret_file": s.ClientSecretFile, "api_secret_file": s.APISecretFile,
+		"issuer": s.Issuer, "client_id": s.ClientID, "client_key_file": s.ClientKeyFile, "api_key_file": s.APIKeyFile,
 		"instance": s.Instance, "data_directory": s.DataDirectory, "assets": s.Assets} {
 		if value == "" {
 			return s, web.Config{}, fmt.Errorf("the settings file does not set %s", name)
@@ -105,11 +105,14 @@ func load(path string) (settings, web.Config, error) {
 		return s, web.Config{}, errors.New("listen must name one IP address and port")
 	}
 	c := web.Config{PublicURL: s.PublicURL, Issuer: s.Issuer, ClientID: s.ClientID, Instance: s.Instance, Directory: s.DataDirectory}
-	if c.ClientSecret, err = secret(s.ClientSecretFile); err != nil {
+	if c.ClientKey, err = clientKey(s.ClientKeyFile); err != nil {
 		return s, web.Config{}, err
 	}
-	if c.APISecret, err = secret(s.APISecretFile); err != nil {
+	if c.APIKey, err = clientKey(s.APIKeyFile); err != nil {
 		return s, web.Config{}, err
+	}
+	if c.ClientKey.String() == c.APIKey.String() {
+		return s, web.Config{}, errors.New("client_key_file and api_key_file must hold different keys")
 	}
 	if s.IssuerCA != "" {
 		pem, err := readFile(s.IssuerCA, false)

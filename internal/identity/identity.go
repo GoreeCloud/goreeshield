@@ -31,11 +31,11 @@ var ErrConfiguration = errors.New("invalid GoreeShield identity configuration")
 
 // Config comes from the operator. Nothing in it may be derived from a request.
 type Config struct {
-	Issuer   string         // Exact issuer of the one Identity Space this instance serves.
-	Secret   string         // GoreeShield's own introspection credential.
-	Clients  []string       // Apps allowed to call on behalf of a signed-in person.
-	Instance string         // This GoreeShield deployment.
-	RootCAs  *x509.CertPool // Nil uses the system roots.
+	Issuer   string                 // Exact issuer of the one Identity Space this instance serves.
+	Key      *accesstoken.ClientKey // Proves to Identity that this is shield-api.
+	Clients  []string               // Apps allowed to call on behalf of a signed-in person.
+	Instance string                 // This GoreeShield deployment.
+	RootCAs  *x509.CertPool         // Nil uses the system roots.
 }
 
 type liveVerifier interface {
@@ -53,14 +53,14 @@ type Connection struct {
 // app, so the verifier refuses service accounts: a privacy choice belongs to
 // a person, not to a program acting for itself.
 func Connect(ctx context.Context, c Config) (*Connection, error) {
-	if c.Instance == "" || len(c.Clients) == 0 {
+	if c.Key == nil || c.Instance == "" || len(c.Clients) == 0 {
 		return nil, ErrConfiguration
 	}
 	callers := map[string]accesstoken.CallerType{}
 	for _, id := range c.Clients {
 		callers[id] = accesstoken.Person
 	}
-	live, err := accesstoken.Connect(ctx, accesstoken.Config{Issuer: c.Issuer, Audience: Audience, Secret: c.Secret, Callers: callers, RootCAs: c.RootCAs})
+	live, err := accesstoken.Connect(ctx, accesstoken.Config{Issuer: c.Issuer, Audience: Audience, Key: c.Key, Callers: callers, RootCAs: c.RootCAs})
 	if errors.Is(err, accesstoken.ErrConfiguration) {
 		return nil, ErrConfiguration
 	}

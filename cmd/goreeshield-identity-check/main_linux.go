@@ -21,13 +21,14 @@ import (
 	"github.com/GoreeCloud/goreeshield/internal/identity"
 	"github.com/GoreeCloud/goreeshield/internal/personal"
 	"github.com/GoreeCloud/goreeshield/internal/scoped"
+	"github.com/GoreeCloud/identity/integrations/oidc/accesstoken"
 )
 
 var fixtureIssuer = regexp.MustCompile(`^https://127\.0\.0\.1:18765/realms/identity-shield-[a-z]+-ci$`)
 
 type config struct {
-	Issuer, Secret, CAFile, Instance, Directory string
-	Clients                                     []string
+	Issuer, Key, CAFile, Instance, Directory string // Key is the path of a key file
+	Clients                                  []string
 }
 
 type call struct {
@@ -86,7 +87,11 @@ func run(in io.Reader, out io.Writer, issuers *regexp.Regexp) error {
 	if err != nil || !roots.AppendCertsFromPEM(pem) {
 		return errors.New("fixture certificate unavailable")
 	}
-	connection, err := identity.Connect(context.Background(), identity.Config{Issuer: c.Issuer, Secret: c.Secret, Clients: c.Clients, Instance: c.Instance, RootCAs: roots})
+	key, err := accesstoken.LoadClientKey(c.Key)
+	if err != nil {
+		return err
+	}
+	connection, err := identity.Connect(context.Background(), identity.Config{Issuer: c.Issuer, Key: key, Clients: c.Clients, Instance: c.Instance, RootCAs: roots})
 	if err != nil {
 		return err
 	}
