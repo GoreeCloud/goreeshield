@@ -17,7 +17,7 @@ concurrency:
 
 env:
   # The version to upgrade from and roll back to.
-  PREVIOUS: 279d95b29e031bcdb9731be1b45a7156dc08d1df
+  PREVIOUS: f3fda46fced56fd6732b81d6bc7d2e1849139663
 
 jobs:
   rehearse:

@@ -58,16 +58,35 @@ repeated or unsafe. Run it with `goreeshield-web --config /absolute/settings.jso
 | `tls_certificate`, `tls_key` | TLS is always on; the key must be private to this account |
 | `issuer` | Exact issuer of one Identity Space |
 | `issuer_ca` | Optional certificate authority for Identity |
-| `client_id`, `client_secret_file` | This web app's confidential Identity client |
-| `api_secret_file` | The `shield-api` client's secret, used to check tokens |
+| `client_id`, `client_key_file` | This web app's Identity client and its private key |
+| `api_key_file` | The `shield-api` client's private key, used to check tokens |
 | `instance` | Name of this GoreeShield installation |
 | `data_directory` | Private folder for choices |
 | `assets` | Folder of the built page (`web/dist`) |
 
-Secrets are read from files that only the service's account can read. Register
+The two keys must be different, in files that only the service's account can read. Register
 `<public_url>/callback` as the client's only redirect address, and include the
 account name (`service_access.py person-client --account-name`). See
 [GoreeCloud Identity connection](identity-connection.md) for the token rules.
+
+## Keys
+
+GoreeShield has no shared secret with Identity. It proves who it is with two
+private keys, one for each of its Identity clients, following Identity's
+[signing in with a key](https://github.com/GoreeCloud/identity/blob/main/docs/SERVICE-ACCESS-TOKENS.md#signing-in-with-a-key).
+Make them on the machine that runs the service. The command prints only the
+public half, which Identity needs:
+
+```sh
+go run github.com/GoreeCloud/identity/integrations/oidc/accesstoken/cmd/client-key new --out /etc/goreeshield/client.key
+go run github.com/GoreeCloud/identity/integrations/oidc/accesstoken/cmd/client-key new --out /etc/goreeshield/api.key
+```
+
+**To replace a key:** make the new one, register old and new together, put the
+new file in place and restart, then register only the new one. A restart signs
+everyone out. If Identity no longer accepts a key, choices show as unavailable.
+
+Leave the key files out of ordinary backups. If they are lost, make new ones.
 
 ## Running it as a service
 
@@ -77,7 +96,7 @@ under its own `goreeshield` account with no other rights. It expects:
 | Item | Place |
 | --- | --- |
 | Program | `/usr/local/bin/goreeshield-web`, built with `CGO_ENABLED=0` |
-| Settings and secrets | `/etc/goreeshield`, owned by `goreeshield`, mode `0700` |
+| Settings and keys | `/etc/goreeshield`, owned by `goreeshield`, mode `0700` |
 | Choices | A folder inside `/var/lib/goreeshield` |
 
 It tries again if Identity or its own address is unavailable. It stops, and does
@@ -88,7 +107,7 @@ signs everyone out. To go back, put the previous program and page in place; the
 stored choices are the same in both. Restart it after renewing its certificate.
 
 Every change is rehearsed on a disposable GitHub machine with made-up people:
-install, backup while running, upgrade, a lost folder, a rolled-back disk,
+install, backup while running, upgrade, new keys, a lost folder, a rolled-back disk,
 restore, return to the previous version, and removal. That is not a rehearsal on
 the real server.
 
@@ -133,7 +152,6 @@ the demo as a real service.
 ## Before real use
 
 - Rehearse backup and restore on the real server.
-- Replace the shared client secret with a signed client assertion.
 - Approved app icon, and the founder's approval of a deployment.
 
 One server process keeps all sessions, so running two copies is not supported.
