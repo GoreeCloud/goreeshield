@@ -1,3 +1,14 @@
 module github.com/GoreeCloud/goreeshield
 
-go 1.23
+go 1.24.0
+
+require (
+	github.com/GoreeCloud/mesh/examples/mesh-identity-go v0.0.0-20261222085041-446cd97e5b24
+	github.com/go-jose/go-jose/v4 v4.1.9
+)
+
+require github.com/GoreeCloud/mesh/examples/mesh-core-go v0.0.0 // indirect
+
+// Mesh keeps both packages in one repository and gives this one no version of
+// its own. Both lines must name the same Mesh revision.
+replace github.com/GoreeCloud/mesh/examples/mesh-core-go => github.com/GoreeCloud/mesh/examples/mesh-core-go v0.0.0-20261222085041-446cd97e5b24
