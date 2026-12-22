@@ -32,7 +32,7 @@ const (
 	WebSecret = "synthetic-web-secret-0123456789abcdef"
 )
 
-// People can sign in. The names never appear in a token.
+// People can sign in. A name appears only in the ID token, never in an access token.
 var People = map[string]string{
 	"alex":  "11111111-aaaa-4aaa-8aaa-111111111111",
 	"blair": "22222222-bbbb-4bbb-8bbb-222222222222",
@@ -193,7 +193,7 @@ func (i *Issuer) issue(space string, r *http.Request) (Claims, bool) {
 	now := time.Now().Unix()
 	access := Claims{"iss": space, "aud": "shield-api", "sub": subject, "client_id": WebApp, "azp": WebApp, "scope": g.query.Get("scope"),
 		"jti": fmt.Sprintf("token-%d", i.next), "iat": now, "exp": now + i.lifetime, "auth_time": g.authTime}
-	id := Claims{"iss": space, "aud": WebApp, "azp": WebApp, "sub": subject, "nonce": g.query.Get("nonce"), "iat": now, "exp": now + 300, "auth_time": g.authTime}
+	id := Claims{"iss": space, "aud": WebApp, "azp": WebApp, "sub": subject, "nonce": g.query.Get("nonce"), "iat": now, "exp": now + 300, "auth_time": g.authTime, "preferred_username": g.person}
 	if i.tamper != nil {
 		i.tamper("access", access)
 	}

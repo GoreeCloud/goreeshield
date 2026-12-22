@@ -18,6 +18,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
@@ -267,7 +268,7 @@ func (s *Server) api(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.URL.Path {
 	case "/api/v1/session":
-		webui.WriteJSON(w, page{Mode: "signed-in", Token: current.csrf})
+		webui.WriteJSON(w, page{Mode: "signed-in", Token: current.csrf, Account: current.account})
 	case "/api/v1/sign-in":
 		http.Error(w, "Already signed in", http.StatusConflict)
 	case "/api/v1/sign-out":
@@ -284,6 +285,7 @@ type page struct {
 	Mode            string `json:"mode"`
 	Token           string `json:"token,omitempty"`
 	IdentitySignOut string `json:"identity_sign_out,omitempty"`
+	Account         string `json:"account,omitempty"`
 }
 
 // --- signing in and out ---
@@ -295,7 +297,7 @@ func (s *Server) offer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.SetCookie(w, cookie(signInCookie, id, signInLifetime))
-	webui.WriteJSON(w, page{"signed-out", csrf, s.identitySignOut})
+	webui.WriteJSON(w, page{Mode: "signed-out", Token: csrf, IdentitySignOut: s.identitySignOut})
 }
 
 func (s *Server) signIn(w http.ResponseWriter, r *http.Request) {
@@ -348,12 +350,12 @@ func (s *Server) callback(w http.ResponseWriter, r *http.Request) {
 		home("")
 		return
 	}
-	subject, tokens, err := s.exchange(r.Context(), attempt, query)
+	who, tokens, err := s.exchange(r.Context(), attempt, query)
 	if err != nil {
 		home("#sign-in-failed")
 		return
 	}
-	id, ok := s.store.open(subject, tokens)
+	id, ok := s.store.open(who.subject, who.account, tokens)
 	if !ok {
 		busy(w)
 		return
@@ -362,31 +364,43 @@ func (s *Server) callback(w http.ResponseWriter, r *http.Request) {
 	home("")
 }
 
-func (s *Server) exchange(ctx context.Context, attempt signIn, query url.Values) (string, *oauth2.Token, error) {
+type person struct{ subject, account string }
+
+// accountName keeps a name only if it is short, plain text. Identity adds it to
+// the ID token when this app's registration asks for it.
+func accountName(name string) string {
+	if len(name) > 255 || strings.ContainsFunc(name, func(r rune) bool { return !unicode.IsPrint(r) }) {
+		return ""
+	}
+	return name
+}
+
+func (s *Server) exchange(ctx context.Context, attempt signIn, query url.Values) (person, *oauth2.Token, error) {
 	if query.Has("error") || query.Get("code") == "" || query.Has("iss") && query.Get("iss") != s.issuer {
-		return "", nil, errSignedOut
+		return person{}, nil, errSignedOut
 	}
 	ctx = oidc.ClientContext(ctx, s.client)
 	tokens, err := s.oauth.Exchange(ctx, query.Get("code"), oauth2.VerifierOption(attempt.verifier))
 	if err != nil {
-		return "", nil, errSignedOut
+		return person{}, nil, errSignedOut
 	}
 	claims, err := s.idToken(ctx, tokens)
 	if err != nil || !same(claims.Nonce, attempt.nonce) {
-		return "", nil, errSignedOut
+		return person{}, nil, errSignedOut
 	}
 	var extra struct {
-		AuthTime int64 `json:"auth_time"`
+		AuthTime int64  `json:"auth_time"`
+		Account  string `json:"preferred_username"`
 	}
 	if claims.Claims(&extra) != nil || extra.AuthTime <= 0 ||
 		attempt.fresh && time.Unix(extra.AuthTime, 0).Before(attempt.started.Add(-clockTolerance)) {
-		return "", nil, errSignedOut
+		return person{}, nil, errSignedOut
 	}
 	// The access token must already work for this person's own choices.
 	if _, err := s.choices.View(ctx, tokens.AccessToken); err != nil {
-		return "", nil, errSignedOut
+		return person{}, nil, errSignedOut
 	}
-	return claims.Subject, tokens, nil
+	return person{claims.Subject, accountName(extra.Account)}, tokens, nil
 }
 
 // idToken verifies the ID token and that it was issued with this access token.

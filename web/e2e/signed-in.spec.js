@@ -34,6 +34,7 @@ async function signIn(page, person, button = 'Sign in with Identity') {
   await page.getByRole('button', {name: button}).click();
   await page.getByRole('link', {name: `Continue as ${person}`}).click();
   await expect(page.getByRole('button', {name: 'Sign out'})).toBeVisible();
+  await expect(page.getByText(`Signed in as ${person}`)).toBeVisible();
 }
 
 async function allow(page, name) {
@@ -100,6 +101,22 @@ test('an open page cannot act for the next person', async ({page, context, site}
   await expect(page.getByText('Everything optional is off')).toBeVisible();
   await other.reload();
   await expect(other.getByText('Everything optional is off')).toBeVisible();
+});
+
+test('a long account name stays on one line beside Sign out', async ({page, site}) => {
+  await page.route('**/api/v1/session', async route => {
+    const response = await route.fetch();
+    const body = await response.json();
+    if (body.account) body.account = 'a.very.long.account.name.'.repeat(8);
+    await route.fulfill({response, json: body});
+  });
+  await page.goto(site.url);
+  await page.getByRole('button', {name: 'Sign in with Identity'}).click();
+  await page.getByRole('link', {name: 'Continue as alex'}).click();
+  const button = await page.getByRole('button', {name: 'Sign out'}).boundingBox();
+  const brand = await page.getByText('GoreeShield', {exact: true}).first().boundingBox();
+  expect(Math.abs(button.y + button.height / 2 - brand.y - brand.height / 2)).toBeLessThan(12);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });
 
 test('says when sign-in did not finish or the service stopped', async ({page, site}) => {

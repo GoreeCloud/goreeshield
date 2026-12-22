@@ -10,8 +10,8 @@ them. It is not deployed, and it has only been used with synthetic accounts.
 1. The page offers **Sign in with Identity** and **Use another account**.
 2. The server starts an authorization code request with PKCE, `state` and
    `nonce`, tied to this browser by a short-lived cookie. It asks for `openid`,
-   `shield.choices.read` and `shield.choices.write`, and nothing about the
-   person's name or email.
+   `shield.choices.read` and `shield.choices.write`. It does not ask for the
+   person's profile or email.
 3. Identity returns the browser to `/callback`. An attempt works once and only
    for ten minutes.
 4. The server checks the ID token, then uses the access token for that person's
@@ -29,6 +29,11 @@ logged. The page stores nothing.
 Each session also has a page token, which every change must send. If another tab
 signs in as someone else, a page left open for the first person is refused
 instead of changing the second person's choices.
+
+The page shows the account name, so people who share a device can see whose
+choices are open. Identity sends that name only if this app's registration
+includes it, and it is kept in memory until the session ends. It never decides
+anything: choices belong to Identity's permanent account ID.
 
 ## When a session ends
 
@@ -60,7 +65,8 @@ repeated or unsafe. Run it with `goreeshield-web --config /absolute/settings.jso
 | `assets` | Folder of the built page (`web/dist`) |
 
 Secrets are read from files that only the service's account can read. Register
-`<public_url>/callback` as the client's only redirect address. See
+`<public_url>/callback` as the client's only redirect address, and include the
+account name (`service_access.py person-client --account-name`). See
 [GoreeCloud Identity connection](identity-connection.md) for the token rules.
 
 ## Backup and restore
@@ -104,8 +110,6 @@ the demo as a real service.
 
 - Rehearse backup and restore on the real server.
 - Replace the shared client secret with a signed client assertion.
-- Show whose account is signed in. That needs the person's name from Identity,
-  which this service does not ask for today.
 - Approved app icon, and the founder's approval of a deployment.
 
 One server process keeps all sessions, so running two copies is not supported.

@@ -39,6 +39,7 @@ type signIn struct {
 type session struct {
 	csrf          string
 	subject       string
+	account       string    // for the person to read; never used to decide anything
 	began, active time.Time // guarded by store.mu
 	limit         *rate.Limiter
 
@@ -126,7 +127,7 @@ func (s *store) finish(cookie, state string) (signIn, bool) {
 	return *attempt, true
 }
 
-func (s *store) open(subject string, token *oauth2.Token) (id string, ok bool) {
+func (s *store) open(subject, account string, token *oauth2.Token) (id string, ok bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
@@ -135,7 +136,7 @@ func (s *store) open(subject string, token *oauth2.Token) (id string, ok bool) {
 		return "", false
 	}
 	id = random()
-	s.sessions[key(id)] = &session{csrf: random(), subject: subject, token: token, began: now, active: now, limit: rate.NewLimiter(5, 20)}
+	s.sessions[key(id)] = &session{csrf: random(), subject: subject, account: account, token: token, began: now, active: now, limit: rate.NewLimiter(5, 20)}
 	return id, true
 }
 
