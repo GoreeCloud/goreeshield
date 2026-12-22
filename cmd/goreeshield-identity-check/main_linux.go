@@ -35,7 +35,6 @@ type call struct {
 }
 
 type reply struct {
-	Ready    bool           `json:"ready,omitempty"`
 	OK       bool           `json:"ok"`
 	View     *personal.View `json:"view,omitempty"`
 	Reviewed string         `json:"reviewed,omitempty"`
@@ -95,7 +94,7 @@ func run(in io.Reader, out io.Writer, issuers *regexp.Regexp) error {
 	if err != nil {
 		return err
 	}
-	if err := output.Encode(reply{Ready: true, OK: true}); err != nil {
+	if err := output.Encode(map[string]bool{"ready": true}); err != nil {
 		return err
 	}
 	for {

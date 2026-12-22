@@ -47,8 +47,9 @@ func TestConversation(t *testing.T) {
 		return r
 	}
 	root := filepath.Join(dir, "choices")
-	if !ask(config{Issuer: issuer.Space("test"), Secret: issuertest.Secret, CAFile: cert, Instance: "test-home", Directory: root, Clients: []string{issuertest.App}}).Ready {
-		t.Fatal("not ready")
+	ask(config{Issuer: issuer.Space("test"), Secret: issuertest.Secret, CAFile: cert, Instance: "test-home", Directory: root, Clients: []string{issuertest.App}})
+	if seen.String() != "{\"ready\":true}\n" {
+		t.Fatal("unexpected ready message", seen.String())
 	}
 	const metrics = "demo-local-metrics"
 	reviewed := ask(call{Do: "explain", Token: token, Purpose: metrics}).Reviewed
