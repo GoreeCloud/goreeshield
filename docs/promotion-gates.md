@@ -36,12 +36,12 @@ Use only fictional subjects and synthetic data in the current drafts. These case
 | Linux build and static analysis | Declared Go toolchain, `go vet ./...`, target build | Prototype CI evidence only |
 | Races and behavior | `go test -race ./...` including denial, withdrawal and replay | Verified on draft tip; rerun after integration |
 | Restart safety | Missing/corrupt/partial journal history and cross-process recovery tests | Synthetic fixtures, no production SLA |
-| Authorization | Independently verified GoreeCloud Identity, tenant/subject grants and revocation | **Blocking** — a [verifier](identity-connection.md) is tested; no real issuer, app or account |
+| Authorization | Independently verified GoreeCloud Identity, tenant/subject grants and revocation | **Blocking** — a [verifier](identity-connection.md) and [web sign-in](signed-in-privacy-center.md) are tested; both ran against Identity's disposable engine; no real issuer, app or account |
 | Source enforcement | Actual product adapter with source-observed outcomes and fail-closed behavior | **Blocking** — synthetic only |
 | Signer and secrets | Pinned trust, rotation/revocation, backups and incident recovery | **Blocking** — test continuity is not deployed key management |
 | Native operations | Install, upgrade, backup, restore, permissions and supported OS | **Blocking** — no released service |
 | Privacy evidence | Data inventory, minimization, rights/retention and truthful receipts | **Blocking** — no compliance certification |
-| GC UI | Real native interface, accessibility and device acceptance | **Blocking** — a loopback [browser preview](privacy-center-preview.md) exists; no accepted client |
+| GC UI | Real native interface, accessibility and device acceptance | **Blocking** — a [browser preview](privacy-center-preview.md) and a [signed-in page](signed-in-privacy-center.md) exist; no accepted client |
 
 ## Local verification cautions
 

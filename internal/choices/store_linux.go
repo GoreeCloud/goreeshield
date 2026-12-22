@@ -182,10 +182,15 @@ func (s Store) readUnlocked(parent *os.File) (State, error) {
 	if info.Size() > 1024*1024 {
 		return State{}, errors.New("state file exceeds 1 MiB limit")
 	}
+	return Decode(f)
+}
+
+// Decode reads and fully validates one stored state. It never echoes content.
+func Decode(r io.Reader) (State, error) {
 	// Reject ambiguous JSON object keys before Go's normal decoder can
 	// silently let a later duplicate overwrite an earlier privacy decision.
 	// Always cap the actual read as well as checking the original file size.
-	payload, err := io.ReadAll(io.LimitReader(f, 1024*1024+1))
+	payload, err := io.ReadAll(io.LimitReader(r, 1024*1024+1))
 	if err != nil {
 		return State{}, err
 	}

@@ -1,4 +1,4 @@
-name: Privacy Center preview checks
+name: Privacy Center checks
 
 on:
   pull_request:
@@ -37,13 +37,14 @@ jobs:
       - name: Check for known vulnerabilities
         working-directory: web
         run: npm audit
-      - name: Build the page and the loopback server
+      - name: Build the page and the local servers
         run: |
           npm --prefix web run build
           go build -o goreeshield-preview ./cmd/goreeshield-preview
+          go build -o goreeshield-demo ./internal/web/demo
       - name: Install the pinned test browsers
         working-directory: web
         run: npx playwright install --with-deps chromium firefox
-      - name: Test the page against the real server
+      - name: Test the page against the real servers
         working-directory: web
         run: npm run test:e2e

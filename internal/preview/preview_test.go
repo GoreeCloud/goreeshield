@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/GoreeCloud/goreeshield/internal/webui"
 )
 
 const (
@@ -40,7 +42,7 @@ func (s *session) call(method, path, body, from, token string) *httptest.Respons
 		r.Header.Set("Origin", from)
 	}
 	if token != "" {
-		r.Header.Set("X-Preview-Token", token)
+		r.Header.Set("X-GoreeShield-Token", token)
 	}
 	r.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
@@ -230,7 +232,7 @@ func TestActivityIsBoundedNewestFirstAndSeparateFromEffect(t *testing.T) {
 		t.Fatal("newest decision is not first", got.Activity[0])
 	}
 	for _, a := range got.Activity {
-		if a.SourceEffect != effectNotObserved {
+		if a.SourceEffect != webui.EffectNotObserved {
 			t.Fatal("activity claimed an observed effect")
 		}
 	}

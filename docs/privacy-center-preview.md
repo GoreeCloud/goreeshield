@@ -34,10 +34,11 @@ The digest is a change check. It is not a signature, an identity proof, or evide
 
 ## Local HTTP interface
 
-All `POST` requests need the exact same-origin `Origin`, the session's `X-Preview-Token` and `Content-Type: application/json`. Bodies are limited to 4 KiB; unknown, duplicate or case-variant fields and trailing data are refused. Every change names the revision it is based on.
+All `POST` requests need the exact same-origin `Origin`, the session's `X-GoreeShield-Token` and `Content-Type: application/json`. Bodies are limited to 4 KiB; unknown, duplicate or case-variant fields and trailing data are refused. Every change names the revision it is based on.
 
 | Request | Result |
 | --- | --- |
+| `GET /api/v1/session` | Says that this is the preview, so the page skips sign-in |
 | `GET /api/v1/choices` | Current purposes, revision, token and activity |
 | `POST /api/v1/impact` | An explanation and its digest. Records nothing |
 | `POST /api/v1/choices` | Records one grant or withdrawal |
