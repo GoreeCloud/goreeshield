@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/GoreeCloud/goreeshield/internal/choices"
+	"github.com/GoreeCloud/goreeshield/internal/scoped"
 	"github.com/GoreeCloud/goreeshield/internal/web"
 	"github.com/GoreeCloud/goreeshield/internal/webui"
 )
@@ -127,6 +128,7 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	flags := flag.NewFlagSet("goreeshield-web", flag.ContinueOnError)
 	flags.SetOutput(out)
 	path := flags.String("config", "", "absolute path of the settings file")
+	backup := flags.String("restore", "", "copy choices from this backup folder into the empty data folder, all turned off, then stop")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -136,6 +138,14 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	s, c, err := load(*path)
 	if err != nil {
 		return err
+	}
+	if *backup != "" {
+		people, err := scoped.Directory{Root: s.DataDirectory}.Restore(*backup, time.Now())
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "Restored choices for %d people. Every optional purpose is off until they allow it again.\n", people)
+		return nil
 	}
 	if _, err := readFile(s.TLSKey, true); err != nil {
 		return err

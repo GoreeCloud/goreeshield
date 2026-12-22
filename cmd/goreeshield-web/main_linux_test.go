@@ -179,3 +179,46 @@ func TestIncompleteOrUnsafeSettingsStopTheService(t *testing.T) {
 		t.Error("started without settings")
 	}
 }
+
+func TestRestoreThenStart(t *testing.T) {
+	f := setup(t)
+	start := func(s map[string]string) error {
+		ctx, cancel := context.WithCancel(t.Context())
+		out, in := io.Pipe()
+		done := make(chan error, 1)
+		go func() {
+			err := run(ctx, []string{"--config", f.config(s)}, in)
+			_ = in.Close()
+			done <- err
+		}()
+		_, _ = bufio.NewReader(out).ReadString('\n')
+		cancel()
+		return <-done
+	}
+	if err := start(f.settings); err != nil {
+		t.Fatal(err)
+	}
+	name := "instance-" + strings.Repeat("a", 64) + ".json"
+	f.write("choices/"+name, `{"schema_version":1,"revision":1,"choices":{"demo-local-metrics":{"granted":true,"notice_version":"1","changed_at":"2026-12-01T00:00:00Z","revision":1}}}`, 0o600)
+	backup := filepath.Join(f.dir, "backup")
+	if err := os.CopyFS(backup, os.DirFS(f.settings["data_directory"])); err != nil {
+		t.Fatal(err)
+	}
+	s := maps.Clone(f.settings)
+	s["data_directory"] = backup
+	if err := start(s); err == nil || !strings.Contains(err.Error(), "--restore") {
+		t.Fatal("the service started on a backup", err)
+	}
+	s["data_directory"] = filepath.Join(f.dir, "restored")
+	var out strings.Builder
+	if err := run(t.Context(), []string{"--config", f.config(s), "--restore", backup}, &out); err != nil || !strings.Contains(out.String(), "for 1 people") {
+		t.Fatal(out.String(), err)
+	}
+	body, err := os.ReadFile(filepath.Join(s["data_directory"], name))
+	if err != nil || strings.Contains(string(body), `"granted": true`) {
+		t.Fatal("restore turned a choice on", err)
+	}
+	if err := start(s); err != nil {
+		t.Fatal(err)
+	}
+}

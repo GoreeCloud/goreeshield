@@ -63,6 +63,26 @@ Secrets are read from files that only the service's account can read. Register
 `<public_url>/callback` as the client's only redirect address. See
 [GoreeCloud Identity connection](identity-connection.md) for the token rules.
 
+## Backup and restore
+
+Any tool can copy `data_directory` while the service runs. Keep the copy as
+private as the original.
+
+An old copy may hold a permission that was withdrawn later, so never put one
+back by hand. Point `data_directory` at a new, empty folder and run:
+
+```sh
+goreeshield-web --config /absolute/settings.json --restore /absolute/backup
+```
+
+This keeps each person's history but turns every permission **off** until they
+allow it again. If any choices file in the backup is damaged, nothing is
+restored. `instance` and `issuer` must be the same as before.
+
+The service refuses to start on a folder that was copied or put back. It cannot
+notice single files copied into the live folder, or a whole disk or virtual
+machine rolled back to an earlier point. After either, run a restore.
+
 ## Limits on requests
 
 Each session may make 5 requests a second with short bursts of 20. Everyone who
@@ -82,9 +102,7 @@ the demo as a real service.
 
 ## Before real use
 
-- Run it against GoreeCloud Identity's real engine, not only the test issuer.
-- Test backup and restore. **Do not put back an old copy of the data folder**:
-  that would bring back a permission withdrawn after the copy was made.
+- Rehearse backup and restore on the real server.
 - Replace the shared client secret with a signed client assertion.
 - Show whose account is signed in. That needs the person's name from Identity,
   which this service does not ask for today.

@@ -50,6 +50,11 @@ func New(connection *identity.Connection, directory scoped.Directory) (*Service,
 	} else if err != nil {
 		return nil, ErrStorage
 	}
+	if err := directory.Claim(); errors.Is(err, scoped.ErrPutBack) {
+		return nil, err
+	} else if err != nil {
+		return nil, ErrStorage
+	}
 	return &Service{instance: connection.Instance(), read: read, write: write, directory: directory, now: time.Now}, nil
 }
 
