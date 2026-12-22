@@ -39,7 +39,7 @@ Use only fictional subjects and synthetic data in the current drafts. These case
 | Authorization | Independently verified GoreeCloud Identity, tenant/subject grants and revocation | **Blocking** — a [verifier](identity-connection.md) and [web sign-in](signed-in-privacy-center.md) are tested; both ran against Identity's disposable engine; no real issuer, app or account |
 | Source enforcement | Actual product adapter with source-observed outcomes and fail-closed behavior | **Blocking** — synthetic only |
 | Signer and secrets | Pinned trust, rotation/revocation, backups and incident recovery | **Blocking** — test continuity is not deployed key management |
-| Native operations | Install, upgrade, backup, restore, permissions and supported OS | **Blocking** — no released service |
+| Native operations | Install, upgrade, backup, restore, permissions and supported OS | **Blocking** — no released service; the web service is [rehearsed](signed-in-privacy-center.md#running-it-as-a-service) on disposable machines only |
 | Privacy evidence | Data inventory, minimization, rights/retention and truthful receipts | **Blocking** — no compliance certification |
 | GC UI | Real native interface, accessibility and device acceptance | **Blocking** — a [browser preview](privacy-center-preview.md) and a [signed-in page](signed-in-privacy-center.md) exist; no accepted client |
 

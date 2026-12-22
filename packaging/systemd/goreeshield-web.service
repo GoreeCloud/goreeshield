@@ -1,0 +1,50 @@
+# Development only. Rehearsed on disposable machines, not approved for a real
+# server. Read docs/signed-in-privacy-center.md first.
+[Unit]
+Description=GoreeShield Privacy Center
+Documentation=https://github.com/GoreeCloud/goreeshield/blob/main/docs/signed-in-privacy-center.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=goreeshield
+Group=goreeshield
+ExecStart=/usr/local/bin/goreeshield-web --config /etc/goreeshield/web.json
+StateDirectory=goreeshield
+StateDirectoryMode=0700
+UMask=0077
+Restart=on-failure
+RestartSec=5
+# 78 means the settings or the choices folder need a person. Do not retry.
+RestartPreventExitStatus=78
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+ProtectProc=invisible
+ProcSubset=pid
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateUsers=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+MemoryMax=512M
+TasksMax=128
+
+[Install]
+WantedBy=multi-user.target
