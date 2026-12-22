@@ -1,0 +1,6 @@
+github.com/GoreeCloud/mesh/examples/mesh-core-go v0.0.0-20261222085041-446cd97e5b24 h1:IYwlU3lZAeqjbLQ1VlOKAHt+7TiUmR7lQJJeXvSdHUw=
+github.com/GoreeCloud/mesh/examples/mesh-core-go v0.0.0-20261222085041-446cd97e5b24/go.mod h1:OF9O8rnNv+D/F+oMTBxEhP8+wLVkU6J//INftA3lL4o=
+github.com/GoreeCloud/mesh/examples/mesh-identity-go v0.0.0-20261222085041-446cd97e5b24 h1:yDdsIL+SiOOH3NuoW7W64yVuMPCLcNgpSTwSe79m2o4=
+github.com/GoreeCloud/mesh/examples/mesh-identity-go v0.0.0-20261222085041-446cd97e5b24/go.mod h1:qb0Mz7lglx7BrZ46phSzThOvwzt2RyRwyTXPK3kvS0A=
+github.com/go-jose/go-jose/v4 v4.1.9 h1:pKfeQkig1NmgK4hJrZYXLEYURXfoJB61Larw0uIW4gY=
+github.com/go-jose/go-jose/v4 v4.1.9/go.mod h1:x4oUasVrzR7071A4TnHLGSPpNOm2a21K9Kf04k1rs08=

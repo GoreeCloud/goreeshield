@@ -65,6 +65,8 @@ See [local service](docs/local-service.md), [threat model](docs/threat-model.md)
 
 The [Privacy Center preview](docs/privacy-center-preview.md) is a browser page for trying the choices with made-up purposes. It explains each change before recording it, withdraws in one step, and keeps a session history. It listens only on `127.0.0.1` and forgets everything when it stops.
 
+The [connection to GoreeCloud Identity](docs/identity-connection.md) verifies a signed-in person and limits them to their own choices. It is tested code with no real issuer or account configured.
+
 Run the development checks with Go 1.27.5: `go test -race ./...`, `go vet ./...`, and `GOOS=linux GOARCH=amd64 go build ./cmd/...`. The preview guide covers the browser tests. These checks do not establish installation, runtime integration or release acceptance.
 
 ## Verification standard

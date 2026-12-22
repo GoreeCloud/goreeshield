@@ -1,5 +1,6 @@
-// Package authz defines a fail-closed verifier boundary for FUTURE
-// GoreeCloud Identity integration. No production token verifier is shipped.
+// Package authz defines the fail-closed boundary between a privacy decision and
+// whoever verified the caller. internal/identity supplies the GoreeCloud
+// Identity verifier. No production issuer is configured.
 package authz
 
 import (
@@ -9,6 +10,10 @@ import (
 )
 
 var ErrDenied = errors.New("identity authorization unavailable or denied")
+
+// ErrUnavailable means no answer could be obtained. It is still a refusal; it
+// only lets a caller say "try again later" instead of "not allowed".
+var ErrUnavailable = errors.New("identity verification unavailable")
 
 // Claims must come from a trusted verifier, never a request-body assertion.
 // This struct is not itself cryptographic proof or an authorization token.
@@ -23,9 +28,8 @@ type Claims struct {
 	ExpiresAt time.Time
 }
 
-// Verifier will be implemented by the actual GoreeCloud Identity integration
-// after issuer, audience, signature, key rotation, revocation, and token type
-// semantics are reviewed. The prototype intentionally provides none.
+// Verifier establishes who is calling. internal/identity implements it with the
+// service access-token profile. Test fixtures are never real authentication.
 type Verifier interface {
 	Verify(ctx context.Context, opaqueCredential string) (Claims, error)
 }
@@ -63,6 +67,25 @@ func (g Guard) CheckInstance(ctx context.Context, credential, instance, tenant, 
 	return g.check(ctx, credential, instance, tenant, subject, requiredScope)
 }
 
+// Identify verifies the caller and returns who they are, for operations on the
+// caller's OWN records. The person comes only from the verifier, so a request
+// has no way to name somebody else.
+func (g Guard) Identify(ctx context.Context, credential, instance, requiredScope string) (Claims, error) {
+	if ctx == nil || ctx.Err() != nil || g.Verifier == nil || g.ExpectedIssuer == "" || g.ExpectedAudience == "" ||
+		credential == "" || instance == "" || requiredScope == "" {
+		return Claims{}, ErrDenied
+	}
+	claims, err := g.Verifier.Verify(ctx, credential)
+	if errors.Is(err, ErrUnavailable) {
+		return Claims{}, ErrUnavailable
+	}
+	if err != nil || ctx.Err() != nil || claims.Subject == "" || claims.Tenant == "" ||
+		g.match(claims, instance, claims.Tenant, claims.Subject, requiredScope) != nil {
+		return Claims{}, ErrDenied
+	}
+	return claims, nil
+}
+
 func (g Guard) check(ctx context.Context, credential, instance, tenant, subject, requiredScope string) error {
 	if ctx == nil || ctx.Err() != nil {
 		return ErrDenied
@@ -75,6 +98,10 @@ func (g Guard) check(ctx context.Context, credential, instance, tenant, subject,
 	if err != nil || ctx.Err() != nil {
 		return ErrDenied
 	}
+	return g.match(claims, instance, tenant, subject, requiredScope)
+}
+
+func (g Guard) match(claims Claims, instance, tenant, subject, requiredScope string) error {
 	now := time.Now().UTC()
 	if g.Now != nil {
 		now = g.Now().UTC()

@@ -1,5 +1,7 @@
 # GoreeShield — Identity Boundary and Legacy Choice Safety
 
+> **December 22, 2026:** A tested verifier now exists. See [Connection to GoreeCloud Identity](identity-connection.md). The statements below that none exists describe October 2026. No production issuer is configured.
+
 | Field | Value |
 | --- | --- |
 | Type | Engineering security contract and migration note |
