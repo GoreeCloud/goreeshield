@@ -1,0 +1,181 @@
+//go:build linux
+
+package main
+
+import (
+	"bufio"
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/json"
+	"encoding/pem"
+	"io"
+	"maps"
+	"math/big"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/GoreeCloud/goreeshield/internal/identity/issuertest"
+)
+
+type files struct {
+	t        *testing.T
+	dir      string
+	settings map[string]string
+	roots    *x509.CertPool
+}
+
+func (f *files) write(name, body string, mode os.FileMode) string {
+	f.t.Helper()
+	path := filepath.Join(f.dir, name)
+	if err := os.WriteFile(path, []byte(body), mode); err != nil {
+		f.t.Fatal(err)
+	}
+	if err := os.Chmod(path, mode); err != nil { // the umask may have narrowed it
+		f.t.Fatal(err)
+	}
+	return path
+}
+
+func (f *files) config(s map[string]string) string {
+	f.t.Helper()
+	body, _ := json.Marshal(s)
+	return f.write("settings.json", string(body), 0o600)
+}
+
+func setup(t *testing.T) *files {
+	t.Helper()
+	issuer := issuertest.New(t)
+	f := &files{t: t, dir: t.TempDir(), roots: x509.NewCertPool()}
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	template := &x509.Certificate{SerialNumber: big.NewInt(1), IPAddresses: []net.IP{net.IPv4(127, 0, 0, 1)}, NotAfter: time.Now().Add(time.Hour)}
+	cert, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	private, err := x509.MarshalPKCS8PrivateKey(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	block := func(kind string, b []byte) string {
+		return string(pem.EncodeToMemory(&pem.Block{Type: kind, Bytes: b}))
+	}
+	f.roots.AppendCertsFromPEM([]byte(block("CERTIFICATE", cert)))
+	page := filepath.Join(f.dir, "page")
+	if err := os.MkdirAll(filepath.Join(page, "assets"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	f.write("page/index.html", "<html>page</html>", 0o600)
+	reserved, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	address := reserved.Addr().String()
+	_ = reserved.Close()
+	f.settings = map[string]string{
+		"public_url": "https://" + address, "listen": address,
+		"tls_certificate": f.write("site.crt", block("CERTIFICATE", cert), 0o644), "tls_key": f.write("site.key", block("PRIVATE KEY", private), 0o600),
+		"issuer": issuer.Space("personal"), "issuer_ca": f.write("issuer.crt", block("CERTIFICATE", issuer.Certificate().Raw), 0o644),
+		"client_id": issuertest.WebApp, "client_secret_file": f.write("client.secret", issuertest.WebSecret+"\n", 0o600),
+		"api_secret_file": f.write("api.secret", strings.Repeat("a", 48), 0o600),
+		"instance":        "home", "data_directory": filepath.Join(f.dir, "choices"), "assets": page,
+	}
+	return f
+}
+
+func TestServesOverTLSAndStops(t *testing.T) {
+	f := setup(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	out, in := io.Pipe()
+	done := make(chan error, 1)
+	go func() {
+		err := run(ctx, []string{"--config", f.config(f.settings)}, in)
+		_ = in.Close()
+		done <- err
+	}()
+	if line, err := bufio.NewReader(out).ReadString('\n'); err != nil || line != "Privacy Center: "+f.settings["public_url"]+"\n" {
+		t.Fatal(line, err, <-done)
+	}
+	client := &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: f.roots}}}
+	response, err := client.Get(f.settings["public_url"] + "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = response.Body.Close()
+	if response.StatusCode != 200 || response.TLS.Version < tls.VersionTLS12 {
+		t.Fatal(response.StatusCode)
+	}
+	client.CloseIdleConnections()
+	cancel()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestIncompleteOrUnsafeSettingsStopTheService(t *testing.T) {
+	f := setup(t)
+	expect := func(name, path, message string) {
+		t.Helper()
+		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+		defer cancel()
+		err := run(ctx, []string{"--config", path}, io.Discard)
+		if err == nil || !strings.Contains(err.Error(), message) {
+			t.Errorf("%s: %v", name, err)
+		}
+		if err != nil && (strings.Contains(err.Error(), issuertest.WebSecret) || strings.Contains(err.Error(), f.dir)) {
+			t.Errorf("%s: message discloses a secret or path", name)
+		}
+	}
+	for name := range f.settings {
+		if name == "issuer_ca" {
+			continue // optional; without it the system roots apply
+		}
+		s := maps.Clone(f.settings)
+		delete(s, name)
+		expect("without "+name, f.config(s), "does not set "+name)
+	}
+	for name, tc := range map[string]struct{ field, value, message string }{
+		"every address":     {"listen", "0.0.0.0:8443", "one IP address"},
+		"every IPv6":        {"listen", "[::]:8443", "one IP address"},
+		"unnamed address":   {"listen", ":8443", "one IP address"},
+		"host name":         {"listen", "localhost:8443", "one IP address"},
+		"unknown setting":   {"debug", "true", "unknown"},
+		"shared secret":     {"client_secret_file", f.write("shared", strings.Repeat("s", 40), 0o644), "only by this account"},
+		"short secret":      {"api_secret_file", f.write("short", "secret", 0o600), "at least 32"},
+		"two-line secret":   {"api_secret_file", f.write("lines", strings.Repeat("s", 40)+"\nmore", 0o600), "one secret"},
+		"missing secret":    {"api_secret_file", filepath.Join(f.dir, "absent"), "cannot open"},
+		"relative secret":   {"api_secret_file", "api.secret", "absolute"},
+		"shared TLS key":    {"tls_key", f.write("open.key", "x", 0o644), "only by this account"},
+		"wrong TLS key":     {"tls_key", f.write("wrong.key", "x", 0o600), "do not work together"},
+		"not a certificate": {"issuer_ca", f.write("junk", "x", 0o600), "not a certificate"},
+		"no page":           {"assets", f.dir, "built page"},
+		"untrusted issuer":  {"issuer_ca", "", "Identity is unavailable"},
+		"plain HTTP":        {"public_url", "http://" + f.settings["listen"], "configuration"},
+	} {
+		s := maps.Clone(f.settings)
+		s[tc.field] = tc.value
+		expect(name, f.config(s), tc.message)
+	}
+	link := filepath.Join(f.dir, "link")
+	if err := os.Symlink(f.settings["client_secret_file"], link); err != nil {
+		t.Fatal(err)
+	}
+	s := maps.Clone(f.settings)
+	s["client_secret_file"] = link
+	expect("linked secret", f.config(s), "cannot open")
+	expect("repeated setting", f.write("twice.json", `{"instance":"a","Instance":"b"}`, 0o600), "repeated")
+	if err := run(t.Context(), nil, io.Discard); err == nil {
+		t.Error("started without settings")
+	}
+}

@@ -20,6 +20,8 @@ h1, h2, h3 { margin: 0; }
 .status { min-block-size: calc(1em * var(--gc-line-body)); margin-block: var(--gc-space-2) var(--gc-space-4); color: var(--gc-text-soft); }
 .lead { padding-block-end: var(--gc-space-4); border-block-end: 1px solid var(--gc-outline-soft); min-block-size: var(--gc-control-min); }
 .count { margin: 0; font-size: var(--gc-type-section); font-weight: 700; }
+.signin { padding-block: var(--gc-space-4); }
+.actions { display: flex; flex-wrap: wrap; gap: var(--gc-space-3); margin-block: var(--gc-space-6); }
 .empty { padding-block: var(--gc-space-8); color: var(--gc-text-soft); }
 
 .plain { list-style: none; margin: 0; padding: 0; }
@@ -46,7 +48,7 @@ h1, h2, h3 { margin: 0; }
 @media (max-width: 600px) {
   .shell > header nav { order: 3; inline-size: 100%; }
   .content { padding-block-start: var(--gc-space-5); }
-  .purposes .gc-button { inline-size: 100%; }
+  .purposes .gc-button, .actions .gc-button { inline-size: 100%; }
   .gc-details-list dt { padding-block-end: 0; }
   .gc-details-list dd { padding-block-start: 0; }
   .answer .gc-dialog__actions { flex-flow: row nowrap; margin-block-start: var(--gc-space-2); }

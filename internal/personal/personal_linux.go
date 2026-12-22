@@ -55,15 +55,27 @@ func New(connection *identity.Connection, directory scoped.Directory) (*Service,
 
 // View is one person's current choices.
 type View struct {
-	Revision uint64   `json:"revision"`
-	Allowed  []string `json:"allowed"`
+	Revision  uint64     `json:"revision"`
+	Allowed   []string   `json:"allowed"`
+	Decisions []Decision `json:"decisions"`
+}
+
+// Decision is the latest choice for one purpose. Earlier ones are not kept.
+type Decision struct {
+	Purpose  string    `json:"purpose"`
+	Granted  bool      `json:"granted"`
+	Revision uint64    `json:"revision"`
+	At       time.Time `json:"at"`
 }
 
 func view(s choices.State) View {
-	v := View{Revision: s.Revision, Allowed: []string{}}
+	v := View{Revision: s.Revision, Allowed: []string{}, Decisions: []Decision{}}
 	for _, p := range choices.Registry() {
 		if s.Allowed(p.ID) {
 			v.Allowed = append(v.Allowed, p.ID)
+		}
+		if c, ok := s.Choices[p.ID]; ok {
+			v.Decisions = append(v.Decisions, Decision{p.ID, c.Granted, c.Revision, c.ChangedAt})
 		}
 	}
 	return v

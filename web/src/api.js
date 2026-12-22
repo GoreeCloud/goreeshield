@@ -1,6 +1,11 @@
-// Same-origin client for the loopback preview. It stores nothing.
+// Same-origin client for the Privacy Center. It stores nothing.
 export const CHANGED = 'changed';
 export const UNAVAILABLE = 'unavailable';
+export const SIGNED_OUT = 'signed-out';
+export const REFUSED = 'refused';
+export const BUSY = 'busy';
+
+const CODES = {401: SIGNED_OUT, 403: REFUSED, 409: CHANGED, 429: BUSY};
 
 class RequestError extends Error {
   constructor(code) {
@@ -12,11 +17,11 @@ class RequestError extends Error {
 async function request(path, options = {}) {
   let response;
   try {
-    response = await fetch(path, {...options, cache: 'no-store', credentials: 'omit', redirect: 'error'});
+    response = await fetch(path, {...options, cache: 'no-store', credentials: 'same-origin', redirect: 'error'});
   } catch {
     throw new RequestError(UNAVAILABLE);
   }
-  if (!response.ok) throw new RequestError(response.status === 409 ? CHANGED : UNAVAILABLE);
+  if (!response.ok) throw new RequestError(CODES[response.status] ?? UNAVAILABLE);
   try {
     return await response.json();
   } catch {
@@ -24,11 +29,16 @@ async function request(path, options = {}) {
   }
 }
 
-const post = (snapshot, path, body) => request(path, {
+const send = (token, path, body) => request(path, {
   method: 'POST',
-  headers: {'Content-Type': 'application/json', 'X-Preview-Token': snapshot.token},
-  body: JSON.stringify({...body, revision: snapshot.revision}),
+  headers: {'Content-Type': 'application/json', 'X-GoreeShield-Token': token},
+  body: JSON.stringify(body),
 });
+const post = (snapshot, path, body) => send(snapshot.token, path, {...body, revision: snapshot.revision});
+
+export const readSession = () => request('/api/v1/session');
+export const signIn = (session, anotherAccount) => send(session.token, '/api/v1/sign-in', {another_account: anotherAccount});
+export const signOut = session => send(session.token, '/api/v1/sign-out', {});
 
 export const readChoices = () => request('/api/v1/choices');
 export const explain = (snapshot, purpose, grant) => post(snapshot, '/api/v1/impact', {purpose, grant});

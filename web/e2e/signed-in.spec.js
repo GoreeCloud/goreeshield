@@ -1,0 +1,136 @@
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
+import {fileURLToPath} from 'node:url';
+import AxeBuilder from '@axe-core/playwright';
+import {expect, test as base} from '@playwright/test';
+
+const binary = process.env.GOREESHIELD_DEMO ?? fileURLToPath(new URL('../../goreeshield-demo', import.meta.url));
+const assets = fileURLToPath(new URL('../dist', import.meta.url));
+const METRICS = 'Demonstration local metrics';
+
+// The demo makes its own certificate for each run, so only these tests accept
+// an unknown certificate. The service itself always verifies Identity's.
+const test = base.extend({
+  ignoreHTTPSErrors: true,
+  site: async ({}, use) => {
+    const child = spawn(binary, [assets], {stdio: ['ignore', 'pipe', 'ignore'], env: {}});
+    const [line] = await once(child.stdout, 'data');
+    const url = String(line).trim();
+    expect(url).toMatch(/^https:\/\/127\.0\.0\.1:\d+$/);
+    const stop = async () => {
+      if (child.exitCode !== null) return;
+      const exited = once(child, 'exit');
+      child.kill('SIGTERM');
+      await exited;
+    };
+    await use({url, stop});
+    await stop();
+  },
+});
+
+const purpose = (page, name) => page.getByRole('list', {name: 'Optional purposes'}).getByRole('listitem').filter({has: page.getByRole('heading', {name})});
+
+async function signIn(page, person, button = 'Sign in with Identity') {
+  await page.getByRole('button', {name: button}).click();
+  await page.getByRole('link', {name: `Continue as ${person}`}).click();
+  await expect(page.getByRole('button', {name: 'Sign out'})).toBeVisible();
+}
+
+async function allow(page, name) {
+  await purpose(page, name).getByRole('button', {name: 'Review and allow'}).click();
+  const dialog = page.getByRole('dialog', {name: 'What would change'});
+  await dialog.getByRole('checkbox').check();
+  await dialog.getByRole('button', {name: 'Allow'}).click();
+  await expect(dialog).toBeHidden();
+}
+
+test('each person signs in to their own choices', async ({page, site}) => {
+  await page.goto(site.url);
+  await expect(page.getByRole('heading', {name: 'Privacy Center'})).toBeVisible();
+  await expect(page.getByText('Optional purposes')).toHaveCount(0);
+  await signIn(page, 'alex');
+  await expect(page.getByText('Everything optional is off')).toBeVisible();
+  await allow(page, METRICS);
+  await page.reload();
+  await expect(page.getByText('1 of 2 allowed')).toBeVisible();
+
+  await page.getByRole('button', {name: 'Sign out'}).click();
+  await expect(page.getByText('You are signed out of GoreeShield.')).toBeVisible();
+  await expect(page.getByText(METRICS)).toHaveCount(0);
+
+  await signIn(page, 'blair', 'Use another account');
+  await expect(page.getByText('Everything optional is off')).toBeVisible();
+  await page.getByRole('link', {name: 'Activity'}).click();
+  await expect(page.getByText('No choices recorded yet.')).toBeVisible();
+
+  await page.getByRole('button', {name: 'Sign out'}).click();
+  await signIn(page, 'alex', 'Use another account');
+  await page.getByRole('link', {name: 'Activity'}).click();
+  await expect(page.getByRole('list', {name: 'Recorded choices'}).getByRole('listitem')).toHaveCount(1);
+});
+
+test('the page never holds a token and its scripts cannot read the cookie', async ({page, context, site}) => {
+  const bodies = [];
+  page.on('response', async response => {if (response.url().includes('/api/')) bodies.push(await response.text().catch(() => ''));});
+  await page.goto(site.url);
+  await signIn(page, 'alex');
+  await allow(page, METRICS);
+  expect(await page.evaluate(() => [document.cookie, localStorage.length, sessionStorage.length])).toEqual(['', 0, 0]);
+  expect(bodies.length).toBeGreaterThan(3);
+  expect(bodies.join('')).not.toMatch(/eyJ|refresh/);
+  const cookies = (await context.cookies()).filter(c => c.name.startsWith('__Host-'));
+  expect(cookies).toHaveLength(1);
+  expect(cookies[0]).toMatchObject({httpOnly: true, secure: true, sameSite: 'Lax', path: '/'});
+});
+
+test('an open page cannot act for the next person', async ({page, context, site}) => {
+  await page.goto(site.url);
+  await signIn(page, 'alex');
+  await purpose(page, METRICS).getByRole('button', {name: 'Review and allow'}).click();
+  const dialog = page.getByRole('dialog', {name: 'What would change'});
+  await dialog.getByRole('checkbox').check();
+
+  const other = await context.newPage();
+  await other.goto(site.url);
+  await other.getByRole('button', {name: 'Sign out'}).click();
+  await signIn(other, 'blair', 'Use another account');
+
+  await dialog.getByRole('button', {name: 'Allow'}).click();
+  await expect(page.getByRole('alert')).toContainText('nothing was changed');
+  await expect(page.getByText('Everything optional is off')).toBeVisible();
+  await other.reload();
+  await expect(other.getByText('Everything optional is off')).toBeVisible();
+});
+
+test('says when sign-in did not finish or the service stopped', async ({page, site}) => {
+  await page.goto(site.url + '/callback?state=x&code=y');
+  await expect(page.getByRole('alert')).toContainText('Sign-in did not finish');
+  expect(new URL(page.url()).hash).toBe('');
+  await signIn(page, 'alex');
+  await allow(page, METRICS);
+  await site.stop();
+  await page.getByRole('button', {name: 'Refresh'}).click();
+  await expect(page.getByRole('alert')).toContainText('not responding');
+  await expect(page.getByText('Allowed', {exact: true})).toHaveCount(0);
+});
+
+for (const colorScheme of ['light', 'dark']) {
+  test(`signed-in pages have no detected accessibility or overflow problems in ${colorScheme}`, async ({page, site}, info) => {
+    await page.emulateMedia({colorScheme, reducedMotion: 'reduce'});
+    const check = async name => {
+      if (process.env.SCREENSHOTS) await page.screenshot({path: `${process.env.SCREENSHOTS}/${info.project.name}-${colorScheme}-${name}.png`});
+      const {violations} = await new AxeBuilder({page}).analyze();
+      expect(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target).join(', ')}`)).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    };
+    await page.goto(site.url);
+    await expect(page.getByRole('button', {name: 'Sign in with Identity'})).toBeEnabled();
+    await check('signed-out');
+    await signIn(page, 'alex');
+    await allow(page, METRICS);
+    await check('signed-in');
+    await page.getByRole('link', {name: 'Activity'}).click();
+    await expect(page.getByRole('list', {name: 'Recorded choices'})).toBeVisible();
+    await check('signed-in-activity');
+  });
+}

@@ -4,9 +4,11 @@ import {iconSvg} from '@goreecloud/ui/foundation';
 import '@goreecloud/ui/tokens.css';
 import '@goreecloud/ui/components.css';
 import './preview.css';
-import {CHANGED, explain, readChoices, recordChoice, withdrawAll} from './api.js';
+import {BUSY, CHANGED, REFUSED, SIGNED_OUT, explain, readChoices, readSession, recordChoice, signIn, signOut, withdrawAll} from './api.js';
 
+const OUT_OF_DATE = 'This page was out of date, so nothing was changed. Check whose choices these are.';
 const VIEWS = [['choices', 'Choices'], ['activity', 'Activity'], ['about', 'About']];
+const SIGN_IN_FAILED = '#sign-in-failed';
 const viewFromHash = () => VIEWS.find(([id]) => '#' + id === window.location.hash)?.[0] ?? 'choices';
 const stateLabel = allowed => (allowed ? 'Allowed' : 'Off');
 
@@ -80,25 +82,29 @@ function Choices({snapshot, busy, onReview, onWithdraw, onWithdrawAll}) {
   </>;
 }
 
-function Activity({snapshot}) {
+function Activity({snapshot, preview}) {
   const {activity, activity_recorded: total} = snapshot;
-  if (activity.length === 0) return <p className="empty">No choices recorded in this session.</p>;
+  if (activity.length === 0) return <p className="empty">No choices recorded{preview ? ' in this session' : ' yet'}.</p>;
   return <>
-    <p className="gc-support">History only. It cannot turn a withdrawn choice back on.{Number(total) > activity.length && ` Showing the latest ${activity.length} of ${total}.`}</p>
+    <p className="gc-support">{preview
+      ? <>History only. It cannot turn a withdrawn choice back on.{Number(total) > activity.length && ` Showing the latest ${activity.length} of ${total}.`}</>
+      : 'The latest choice for each purpose. Earlier choices are not kept.'}</p>
     <ol className="plain purposes history" reversed start={Number(activity[0].sequence)} aria-label="Recorded choices">
       {activity.map(entry => <li key={entry.sequence}>
         <div className="row"><strong>{entry.name}</strong><span className={'gc-badge ' + (entry.granted ? 'gc-badge--positive' : '')}>{entry.granted ? 'Allowed' : 'Withdrawn'}</span></div>
-        <p className="gc-support"><time dateTime={entry.recorded_at}>{new Date(entry.recorded_at).toLocaleTimeString()}</time> · {entry.source_effect === 'not_observed' ? 'Not confirmed by an application' : 'Application status unknown'}</p>
+        <p className="gc-support"><time dateTime={entry.recorded_at}>{new Date(entry.recorded_at).toLocaleString([], {dateStyle: 'medium', timeStyle: 'short'})}</time> · {entry.source_effect === 'not_observed' ? 'Not confirmed by an application' : 'Application status unknown'}</p>
       </li>)}
     </ol>
   </>;
 }
 
-function About() {
+function About({preview}) {
   return <>
-    <p className="gc-readable">This preview runs only on this computer with made-up purposes. It does not sign you in, read personal data, contact other services, or control real applications. Closing the server clears every choice.</p>
+    <p className="gc-readable">{preview
+      ? 'This preview runs only on this computer with made-up purposes. It does not sign you in, read personal data, contact other services, or control real applications. Closing the server clears every choice.'
+      : 'Your choices are kept on this GoreeShield server and only you can see or change them here. The purposes are still made-up examples, so no real application follows them yet.'}</p>
     <dl className="gc-details-list">
-      <dt>Version</dt><dd>0.2.0 development preview</dd>
+      <dt>Version</dt><dd>0.3.0 development preview</dd>
       <dt>Design system</dt><dd>GoreeCloud UI 1.1.0 (MIT)</dd>
       <dt>License</dt><dd>Apache-2.0</dd>
       <dt>Bugs and known issues</dt><dd>github.com/GoreeCloud/goreeshield/issues</dd>
@@ -108,14 +114,40 @@ function About() {
   </>;
 }
 
+function SignIn({session, busy, onSignIn}) {
+  return <div className="signin">
+    <p className="gc-readable">Sign in to see and change your own privacy choices.</p>
+    <div className="actions">
+      <button type="button" className="gc-button gc-button--lg" disabled={busy || !session} onClick={() => onSignIn(false)}>Sign in with Identity</button>
+      <button type="button" className="gc-button gc-button--outline gc-button--lg" disabled={busy || !session} onClick={() => onSignIn(true)}>Use another account</button>
+    </div>
+    {session?.identity_sign_out && <p className="gc-support">On a shared device, also <a href={session.identity_sign_out}>sign out of GoreeCloud Identity</a>.</p>}
+  </div>;
+}
+
 function App() {
+  const [session, setSession] = useState(null);
   const [snapshot, setSnapshot] = useState(null);
   const [impact, setImpact] = useState(null);
   const [busy, setBusy] = useState(true);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [view, setView] = useState(viewFromHash);
+  const [failedSignIn] = useState(() => window.location.hash === SIGN_IN_FAILED);
   const [focusPurpose, setFocusPurpose] = useState(null);
+
+  // Reads who is signed in, then their choices. Nobody's choices stay on screen
+  // unless this succeeds.
+  const load = useCallback(async () => {
+    try {
+      const current = await readSession();
+      const choices = current.mode === 'signed-out' ? null : await readChoices();
+      setSession(current); setSnapshot(choices);
+    } catch (failure) {
+      setSnapshot(null);
+      throw failure;
+    }
+  }, []);
 
   // Runs one request at a time. A failure never leaves an assumed permission on
   // screen: the page shows a fresh reading, or nothing when none is available.
@@ -125,15 +157,20 @@ function App() {
       await action();
     } catch (failure) {
       setImpact(null);
-      setError(onError(failure));
-      try {setSnapshot(await readChoices());} catch {setSnapshot(null);}
+      setError(failure.code === BUSY ? 'Too many requests. Wait a few seconds, then try again.'
+        : failure.code === SIGNED_OUT ? 'You were signed out. Sign in again.'
+        : onError(failure));
+      try {await load();} catch {/* load already cleared the page */}
     } finally {
       setBusy(false);
     }
-  }, []);
-  const refresh = useCallback(() => run(async () => setSnapshot(await readChoices()), () => 'The local service is not responding. Your choices cannot be shown.'), [run]);
+  }, [load]);
+  const refresh = useCallback(() => run(load, () => 'The service is not responding. Your choices cannot be shown.'), [run, load]);
 
-  useEffect(() => {refresh();}, [refresh]);
+  useEffect(() => {
+    if (failedSignIn) window.history.replaceState(null, '', '/');
+    refresh().then(() => {if (failedSignIn) setError(current => current || 'Sign-in did not finish. Try again.');});
+  }, [refresh, failedSignIn]);
   useEffect(() => {
     const follow = () => setView(viewFromHash());
     window.addEventListener('hashchange', follow);
@@ -149,7 +186,7 @@ function App() {
 
   const notRecorded = failure => (failure.code === CHANGED
     ? 'This choice changed since you reviewed it. Nothing was recorded. Review it again.'
-    : 'This choice could not be confirmed. Check the current state below.');
+    : failure.code === REFUSED ? OUT_OF_DATE : 'This choice could not be confirmed. Check the current state below.');
   const review = purpose => run(async () => setImpact(await explain(snapshot, purpose.id, true)), notRecorded);
   const confirm = () => run(async () => {
     const {report, digest} = impact;
@@ -169,22 +206,38 @@ function App() {
     setFocusPurpose('view-title');
   }, notRecorded);
 
-  const title = VIEWS.find(([id]) => id === view)[1];
+  const startSignIn = another => run(async () => {
+    const {next} = await signIn(session, another);
+    window.location.assign(next);
+  }, () => 'Sign-in could not start. Try again.');
+  const endSession = () => run(async () => {
+    await signOut(session);
+    await load();
+    setMessage('You are signed out of GoreeShield.');
+    setFocusPurpose('view-title');
+  }, failure => failure.code === REFUSED ? OUT_OF_DATE : 'Sign-out could not be confirmed. Close the browser if this device is shared.');
+
+  const preview = session?.mode === 'preview';
+  const signedOut = session?.mode === 'signed-out';
+  const title = signedOut && view !== 'about' ? 'Privacy Center' : VIEWS.find(([id]) => id === view)[1];
   return <div className="gc-content-first shell">
     <a className="gc-link-skip" href="#main" onClick={event => {event.preventDefault(); document.getElementById('main').focus();}}>Skip to content</a>
     <header className="gc-content-toolbar">
       <div className="identity"><Icon name="shield"/><strong>GoreeShield</strong></div>
       <nav aria-label="Privacy Center">{VIEWS.map(([id, label]) => <a key={id} href={'#' + id} aria-current={view === id ? 'page' : undefined}>{label}</a>)}</nav>
-      <span className="gc-badge">Preview · made-up data</span>
+      {session?.mode === 'signed-in'
+        ? <button type="button" className="gc-button gc-button--outline gc-button--sm" disabled={busy} onClick={endSession}>Sign out</button>
+        : <span className="gc-badge">{preview ? 'Preview · made-up data' : 'Development'}</span>}
     </header>
     <main id="main" className="gc-container content" tabIndex="-1">
-      <div className="row"><h1 className="gc-title" id="view-title" tabIndex="-1">{title}</h1>{view !== 'about' && <button type="button" className="gc-button gc-button--quiet" onClick={refresh} disabled={busy}>Refresh</button>}</div>
+      <div className="row"><h1 className="gc-title" id="view-title" tabIndex="-1">{title}</h1>{view !== 'about' && !signedOut && <button type="button" className="gc-button gc-button--quiet" onClick={refresh} disabled={busy}>Refresh</button>}</div>
       <p role="status" className="status">{busy ? 'Checking…' : message}</p>
       {error && <p role="alert" className="gc-alert" data-kind="negative">{error}</p>}
-      {view === 'about' && <About/>}
-      {view !== 'about' && !snapshot && !busy && <p className="empty">No permission is assumed while the service is unavailable.</p>}
+      {view === 'about' && <About preview={preview}/>}
+      {view !== 'about' && signedOut && <SignIn session={session} busy={busy} onSignIn={startSignIn}/>}
+      {view !== 'about' && !signedOut && !snapshot && !busy && <p className="empty">No permission is assumed while the service is unavailable.</p>}
       {view === 'choices' && snapshot && <Choices snapshot={snapshot} busy={busy} onReview={review} onWithdraw={withdraw} onWithdrawAll={everythingOff}/>}
-      {view === 'activity' && snapshot && <Activity snapshot={snapshot}/>}
+      {view === 'activity' && snapshot && <Activity snapshot={snapshot} preview={preview}/>}
     </main>
     {impact && <ImpactDialog impact={impact} busy={busy} onCancel={() => setImpact(null)} onConfirm={confirm}/>}
   </div>;

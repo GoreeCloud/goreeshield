@@ -67,6 +67,8 @@ The [Privacy Center preview](docs/privacy-center-preview.md) is a browser page f
 
 The [connection to GoreeCloud Identity](docs/identity-connection.md) verifies a signed-in person and limits them to their own choices. It is tested code with no real issuer or account configured.
 
+The [signed-in Privacy Center](docs/signed-in-privacy-center.md) puts the page behind **Sign in with Identity**. It is in development, uses made-up purposes and is not deployed.
+
 Run the development checks with Go 1.27.5: `go test -race ./...`, `go vet ./...`, and `GOOS=linux GOARCH=amd64 go build ./cmd/...`. The preview guide covers the browser tests. These checks do not establish installation, runtime integration or release acceptance.
 
 ## Verification standard

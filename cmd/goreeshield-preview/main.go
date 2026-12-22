@@ -12,71 +12,13 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"path/filepath"
-	"strings"
 	"syscall"
 	"time"
 
 	"github.com/GoreeCloud/goreeshield/internal/preview"
+	"github.com/GoreeCloud/goreeshield/internal/webui"
 )
 
-func loadAssets(dir string) (map[string][]byte, error) {
-	files := map[string][]byte{}
-	read := func(path string) ([]byte, error) {
-		info, err := os.Lstat(path)
-		if err != nil || !info.Mode().IsRegular() || info.Size() > 8*1024*1024 {
-			return nil, errors.New("invalid built preview asset")
-		}
-		f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
-		if err != nil {
-			return nil, err
-		}
-		defer f.Close()
-		stat, err := f.Stat()
-		if err != nil || !stat.Mode().IsRegular() {
-			return nil, errors.New("invalid asset type")
-		}
-		b, err := io.ReadAll(io.LimitReader(f, 8*1024*1024+1))
-		if err != nil || len(b) > 8*1024*1024 {
-			return nil, errors.New("asset read refused")
-		}
-		return b, nil
-	}
-	root, err := os.Lstat(dir)
-	if err != nil || !root.IsDir() {
-		return nil, errors.New("built asset directory required")
-	}
-	files["/"], err = read(filepath.Join(dir, "index.html"))
-	if err != nil {
-		return nil, err
-	}
-	assetsDir := filepath.Join(dir, "assets")
-	info, err := os.Lstat(assetsDir)
-	if err != nil || !info.IsDir() {
-		return nil, errors.New("built assets required")
-	}
-	entries, err := os.ReadDir(assetsDir)
-	if err != nil || len(entries) > 32 {
-		return nil, errors.New("invalid asset inventory")
-	}
-	total := len(files["/"])
-	for _, entry := range entries {
-		n := entry.Name()
-		if !strings.HasSuffix(n, ".js") && !strings.HasSuffix(n, ".css") && !strings.HasSuffix(n, ".svg") {
-			return nil, errors.New("unexpected built asset")
-		}
-		b, err := read(filepath.Join(assetsDir, n))
-		if err != nil {
-			return nil, err
-		}
-		total += len(b)
-		if total > 8*1024*1024 {
-			return nil, errors.New("assets exceed limit")
-		}
-		files["/assets/"+n] = b
-	}
-	return files, nil
-}
 func run(args []string, out io.Writer) error {
 	fs := flag.NewFlagSet("goreeshield-preview", flag.ContinueOnError)
 	fs.SetOutput(out)
@@ -88,7 +30,7 @@ func run(args []string, out io.Writer) error {
 	if fs.NArg() != 0 || *dir == "" || *port < 0 || *port > 65535 {
 		return errors.New("invalid preview arguments")
 	}
-	files, err := loadAssets(*dir)
+	files, err := webui.Load(*dir)
 	if err != nil {
 		return err
 	}
