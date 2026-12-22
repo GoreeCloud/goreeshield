@@ -25,7 +25,7 @@ import (
 )
 
 const (
-	Secret    = "synthetic secret"
+	Secret    = "made-up-secret-for-tests-of-shield-api"
 	App       = "shield-app"
 	Program   = "shield-worker"
 	WebApp    = "shield-web"
