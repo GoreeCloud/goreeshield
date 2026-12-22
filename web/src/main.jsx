@@ -74,9 +74,10 @@ function Choices({snapshot, busy, onReview, onWithdraw, onWithdrawAll}) {
         <div className="row"><h2 className="gc-heading" id={'purpose-' + p.id} tabIndex="-1">{p.name}</h2><State allowed={p.allowed}/></div>
         <p>{p.notice}</p>
         <Terms item={p}/>
+        {/* Separate keys: a reused button would fade between colors and be hard to read meanwhile. */}
         {p.allowed
-          ? <button type="button" className="gc-button gc-button--outline" disabled={busy} aria-describedby={'purpose-' + p.id} onClick={() => onWithdraw(p)}>Withdraw</button>
-          : <button type="button" className="gc-button" disabled={busy} aria-describedby={'purpose-' + p.id} onClick={() => onReview(p)}>Review and allow</button>}
+          ? <button key="withdraw" type="button" className="gc-button gc-button--outline" disabled={busy} aria-describedby={'purpose-' + p.id} onClick={() => onWithdraw(p)}>Withdraw</button>
+          : <button key="review" type="button" className="gc-button" disabled={busy} aria-describedby={'purpose-' + p.id} onClick={() => onReview(p)}>Review and allow</button>}
       </li>)}
     </ul>
   </>;
