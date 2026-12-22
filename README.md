@@ -4,7 +4,7 @@
 
 **GoreeCloud's privacy controls, privacy protection, and data-governance platform.**
 
-> **Status:** Founder-designated privacy platform and one of the six Mandatory Integrated Platform Systems (MIPS). This README defines the intended product responsibilities, not implemented features. Working privacy controls, integrations, and production deployment have not yet been independently verified.
+> **Status:** Founder-designated privacy platform and one of the six Mandatory Integrated Platform Systems (MIPS). This repository contains a synthetic Linux prototype and a local Privacy Center preview. Neither controls real applications or personal data. No integration, installation or production deployment has been verified.
 
 ## Purpose
 
@@ -63,7 +63,9 @@ The [original foundation vision](docs/vision.md), [feature-family exploration](d
 
 See [local service](docs/local-service.md), [threat model](docs/threat-model.md), [instance-bound consent](docs/instance-bound-consent.md), and [Privacy Decision Receipt](docs/privacy-decision-receipt.md). The service has no remote listener or real-data processing endpoint. An approved operator must independently configure any future deployment; no bundled owner endpoint or credential.
 
-Run the development checks with Go 1.27.4: `go test -race ./...`, `go vet ./...`, and `GOOS=linux GOARCH=amd64 go build ./cmd/...`. These checks do not establish installation, runtime integration or release acceptance.
+The [Privacy Center preview](docs/privacy-center-preview.md) is a browser page for trying the choices with made-up purposes. It explains each change before recording it, withdraws in one step, and keeps a session history. It listens only on `127.0.0.1` and forgets everything when it stops.
+
+Run the development checks with Go 1.27.5: `go test -race ./...`, `go vet ./...`, and `GOOS=linux GOARCH=amd64 go build ./cmd/...`. The preview guide covers the browser tests. These checks do not establish installation, runtime integration or release acceptance.
 
 ## Verification standard
 

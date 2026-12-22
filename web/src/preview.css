@@ -1,0 +1,57 @@
+/* Layout only. Color, type, spacing and controls come from GoreeCloud UI. */
+body { margin: 0; }
+.shell { min-block-size: 100vh; }
+.shell > header { background: var(--gc-surface); }
+.identity { display: flex; align-items: center; gap: var(--gc-space-2); font-size: var(--gc-type-heading); }
+.identity .icon { color: var(--gc-brand); display: inline-flex; }
+.icon svg { inline-size: var(--gc-icon-lg); block-size: var(--gc-icon-lg); }
+
+nav { display: flex; gap: var(--gc-space-1); }
+.shell nav a { display: inline-flex; align-items: center; min-block-size: var(--gc-touch-min); padding-inline: var(--gc-space-4); color: var(--gc-text-soft); font-weight: 650; text-decoration: none; border-block-end: 3px solid transparent; }
+.shell nav a:hover { color: var(--gc-text); }
+.shell nav a[aria-current="page"] { color: var(--gc-brand); border-block-end-color: var(--gc-brand); }
+
+.content { max-inline-size: 860px; padding-block: var(--gc-space-8) var(--gc-space-16); }
+.content:focus, h1:focus, h2:focus { outline: none; }
+h1:focus-visible, h2:focus-visible { outline: 3px solid var(--gc-focus-ring); outline-offset: 4px; }
+h1, h2, h3 { margin: 0; }
+
+.row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--gc-space-3); }
+.status { min-block-size: calc(1em * var(--gc-line-body)); margin-block: var(--gc-space-2) var(--gc-space-4); color: var(--gc-text-soft); }
+.lead { padding-block-end: var(--gc-space-4); border-block-end: 1px solid var(--gc-outline-soft); min-block-size: var(--gc-control-min); }
+.count { margin: 0; font-size: var(--gc-type-section); font-weight: 700; }
+.empty { padding-block: var(--gc-space-8); color: var(--gc-text-soft); }
+
+.plain { list-style: none; margin: 0; padding: 0; }
+.purposes > li { padding-block: var(--gc-space-6); border-block-end: 1px solid var(--gc-outline-soft); }
+.purposes p, .gc-dialog p { margin-block: var(--gc-space-2); }
+.shell .gc-button--quiet { box-shadow: none; }
+/* One unbroken rule per row, and regular weight so the notice stays primary. */
+.purposes.history > li { padding-block: var(--gc-space-3); }
+.gc-details-list { gap: 0; margin-block: var(--gc-space-4) var(--gc-space-5); border-block-start: 1px solid var(--gc-outline-soft); }
+.gc-details-list dt, .gc-details-list dd { padding-block: var(--gc-space-2); }
+.gc-details-list dt { padding-inline-end: var(--gc-space-4); }
+.gc-details-list dd { font-weight: 450; }
+
+/* The terms scroll; the acknowledgement and both answers stay in view. */
+.gc-dialog[open] { display: flex; flex-direction: column; max-block-size: calc(100dvh - 32px); box-sizing: border-box; padding-block: var(--gc-space-6); }
+.review { overflow-y: auto; min-block-size: 0; }
+.review:focus-visible { outline: 3px solid var(--gc-focus-ring); outline-offset: 2px; }
+.answer { flex: none; border-block-start: 1px solid var(--gc-outline-soft); }
+.gc-dialog .plain li { padding-block: var(--gc-space-1); }
+.gc-dialog .gc-check { margin-block: var(--gc-space-3); }
+.transition { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--gc-space-3); }
+.sr-only { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-width: 600px) {
+  .shell > header nav { order: 3; inline-size: 100%; }
+  .content { padding-block-start: var(--gc-space-5); }
+  .purposes .gc-button { inline-size: 100%; }
+  .gc-details-list dt { padding-block-end: 0; }
+  .gc-details-list dd { padding-block-start: 0; }
+  .answer .gc-dialog__actions { flex-flow: row nowrap; margin-block-start: var(--gc-space-2); }
+  .answer .gc-dialog__actions .gc-button { flex: 1; min-inline-size: 0; }
+}
+@media (forced-colors: active) {
+  .shell nav a[aria-current="page"] { border-block-end-color: Highlight; }
+}
