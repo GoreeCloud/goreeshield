@@ -69,6 +69,29 @@ Secrets are read from files that only the service's account can read. Register
 account name (`service_access.py person-client --account-name`). See
 [GoreeCloud Identity connection](identity-connection.md) for the token rules.
 
+## Running it as a service
+
+[`goreeshield-web.service`](../packaging/systemd/goreeshield-web.service) runs it
+under its own `goreeshield` account with no other rights. It expects:
+
+| Item | Place |
+| --- | --- |
+| Program | `/usr/local/bin/goreeshield-web`, built with `CGO_ENABLED=0` |
+| Settings and secrets | `/etc/goreeshield`, owned by `goreeshield`, mode `0700` |
+| Choices | A folder inside `/var/lib/goreeshield` |
+
+It tries again if Identity or its own address is unavailable. It stops, and does
+not retry, if the settings or the choices folder need a person: exit code 78.
+
+**Upgrade:** back up, stop, replace the program and the page, start. A restart
+signs everyone out. To go back, put the previous program and page in place; the
+stored choices are the same in both. Restart it after renewing its certificate.
+
+Every change is rehearsed on a disposable GitHub machine with made-up people:
+install, backup while running, upgrade, a lost folder, a rolled-back disk,
+restore, return to the previous version, and removal. That is not a rehearsal on
+the real server.
+
 ## Backup and restore
 
 Any tool can copy `data_directory` while the service runs. Keep the copy as
@@ -87,7 +110,8 @@ restored. `instance` and `issuer` must be the same as before.
 
 The service refuses to start on a folder that was copied or put back. It cannot
 notice single files copied into the live folder, or a whole disk or virtual
-machine rolled back to an earlier point. After either, run a restore.
+machine rolled back to an earlier point. After either, stop the service, move the
+folder aside and restore from it.
 
 ## Limits on requests
 

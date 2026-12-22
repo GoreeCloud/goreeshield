@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/GoreeCloud/goreeshield/internal/identity/issuertest"
+	"github.com/GoreeCloud/goreeshield/internal/scoped"
 )
 
 type files struct {
@@ -177,6 +178,40 @@ func TestIncompleteOrUnsafeSettingsStopTheService(t *testing.T) {
 	expect("repeated setting", f.write("twice.json", `{"instance":"a","Instance":"b"}`, 0o600), "repeated")
 	if err := run(t.Context(), nil, io.Discard); err == nil {
 		t.Error("started without settings")
+	}
+}
+
+func TestExitCodeSaysWhetherToRetry(t *testing.T) {
+	f := setup(t)
+	busy, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer busy.Close()
+	gone, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = gone.Close()
+	for name, tc := range map[string]struct {
+		field, value string
+		want         int
+	}{
+		"address in use":   {"listen", busy.Addr().String(), 1},
+		"Identity is down": {"issuer", "https://" + gone.Addr().String() + "/realms/personal", 1},
+		"bad address":      {"listen", "0.0.0.0:1", 78},
+		"bad issuer":       {"issuer", "http://127.0.0.1/realms/personal", 78},
+		"missing secret":   {"api_secret_file", filepath.Join(f.dir, "absent"), 78},
+	} {
+		s := maps.Clone(f.settings)
+		s[tc.field] = tc.value
+		err := run(t.Context(), []string{"--config", f.config(s)}, io.Discard)
+		if err == nil || exitCode(err) != tc.want {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if exitCode(scoped.ErrPutBack) != 78 {
+		t.Error("a folder that was put back would be retried")
 	}
 }
 

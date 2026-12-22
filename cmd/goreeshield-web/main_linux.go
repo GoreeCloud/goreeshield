@@ -162,7 +162,7 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	}
 	listener, err := net.Listen("tcp", s.Listen)
 	if err != nil {
-		return errors.New("cannot listen on the configured address")
+		return errListen
 	}
 	server := &http.Server{Handler: handler, TLSConfig: &tls.Config{Certificates: []tls.Certificate{pair}, MinVersion: tls.VersionTLS12},
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 45 * time.Second, IdleTimeout: time.Minute, MaxHeaderBytes: 16 * 1024}
@@ -170,8 +170,8 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	go func() { done <- server.ServeTLS(listener, "", "") }()
 	fmt.Fprintf(out, "Privacy Center: %s\n", s.PublicURL)
 	select {
-	case err := <-done:
-		return err
+	case <-done:
+		return errStopped
 	case <-ctx.Done():
 		stopping, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
@@ -179,11 +179,25 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	}
 }
 
+var (
+	errListen  = errors.New("cannot listen on the configured address")
+	errStopped = errors.New("the service stopped unexpectedly")
+)
+
+// exitCode tells a service manager whether trying again can help. 78 is the
+// usual code for a configuration problem, which needs a person.
+func exitCode(err error) int {
+	if errors.Is(err, web.ErrIdentity) || errors.Is(err, errListen) || errors.Is(err, errStopped) {
+		return 1
+	}
+	return 78
+}
+
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err := run(ctx, os.Args[1:], os.Stdout); err != nil && !errors.Is(err, flag.ErrHelp) {
 		fmt.Fprintln(os.Stderr, "goreeshield-web: "+err.Error())
-		os.Exit(1)
+		os.Exit(exitCode(err))
 	}
 }
