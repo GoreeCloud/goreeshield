@@ -204,6 +204,9 @@ func TestRestoreThenStart(t *testing.T) {
 	if err := os.CopyFS(backup, os.DirFS(f.settings["data_directory"])); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.Chmod(backup, 0o700); err != nil { // CopyFS follows the umask
+		t.Fatal(err)
+	}
 	s := maps.Clone(f.settings)
 	s["data_directory"] = backup
 	if err := start(s); err == nil || !strings.Contains(err.Error(), "--restore") {
