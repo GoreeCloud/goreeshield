@@ -54,7 +54,7 @@ The token protects against other websites. It is **not authentication**: another
 
 ## Dependencies
 
-React, Vite, Playwright and axe are pinned in `web/package-lock.json`. The published GoreeCloud UI 1.1.0 package (MIT) is stored in `web/vendor` with its release checksum. Only React, React DOM and GoreeCloud UI reach the built page. There are no remote fonts, scripts or telemetry.
+React, Vite, Playwright and axe are pinned in `web/package-lock.json`. The published GoreeCloud UI 1.2.0 package (MIT) is stored in `web/vendor` with its release checksum. Only React, React DOM and GoreeCloud UI reach the built page. There are no remote fonts, scripts or telemetry.
 
 The `moss` accent comes from GoreeCloud UI. The founder approved the green as part of GoreeShield's look on December 22, 2026.
 

@@ -12,7 +12,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@goreecloud/ui": "file:vendor/goreecloud-ui-1.1.0.tgz",
+    "@goreecloud/ui": "file:vendor/goreecloud-ui-1.2.0.tgz",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
