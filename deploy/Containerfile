@@ -1,0 +1,7 @@
+# The program and its page, and nothing else.
+FROM scratch
+COPY goreeshield-web /goreeshield-web
+COPY page/ /page/
+USER 65534:65534
+ENTRYPOINT ["/goreeshield-web"]
+CMD ["--config", "/config/web.json"]

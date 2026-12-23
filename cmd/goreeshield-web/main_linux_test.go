@@ -166,7 +166,8 @@ func TestIncompleteOrUnsafeSettingsStopTheService(t *testing.T) {
 		"every address":     {"listen", "0.0.0.0:8443", "one IP address"},
 		"every IPv6":        {"listen", "[::]:8443", "one IP address"},
 		"unnamed address":   {"listen", ":8443", "one IP address"},
-		"host name":         {"listen", "localhost:8443", "one IP address"},
+		"other site":        {"listen", "shield.example.org:8443", "one IP address"},
+		"unknown name":      {"listen", "goreeshield-no-such-name:8443", "cannot listen"},
 		"unknown setting":   {"debug", "true", "unknown"},
 		"shared key file":   {"client_key_file", f.write("shared", "x", 0o644), "only by this account"},
 		"not a key":         {"api_key_file", f.write("text", "not a key", 0o600), "not a P-256 key"},
@@ -205,6 +206,81 @@ func TestIncompleteOrUnsafeSettingsStopTheService(t *testing.T) {
 	expect("repeated setting", f.write("twice.json", `{"instance":"a","Instance":"b"}`, 0o600), "repeated")
 	if err := run(t.Context(), nil, io.Discard); err == nil {
 		t.Error("started without settings")
+	}
+}
+
+func TestCheckAsksTheRunningService(t *testing.T) {
+	f := setup(t)
+	path := f.config(f.settings)
+	asking := []string{"--config", path, "--check"}
+	if err := run(t.Context(), asking, io.Discard); !errors.Is(err, errNoAnswer) || exitCode(err) != 1 {
+		t.Fatal("nothing is running yet", err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	out, in := io.Pipe()
+	done := make(chan error, 1)
+	go func() {
+		err := run(ctx, []string{"--config", path}, in)
+		_ = in.Close()
+		done <- err
+	}()
+	_, _ = bufio.NewReader(out).ReadString('\n')
+	if err := run(t.Context(), asking, io.Discard); err != nil {
+		t.Error(err)
+	}
+	// Another certificate means that something else answers there.
+	s := maps.Clone(f.settings)
+	s["tls_certificate"] = f.settings["issuer_ca"]
+	if err := run(t.Context(), []string{"--config", f.config(s), "--check"}, io.Discard); !errors.Is(err, errNoAnswer) {
+		t.Error("accepted another server's certificate", err)
+	}
+	cancel()
+	if err := <-done; err != nil {
+		t.Error(err)
+	}
+}
+
+func TestListenNameMustLeadToOneAddress(t *testing.T) {
+	for listen, want := range map[string]string{"127.0.0.1:8443": "127.0.0.1:8443", "[::1]:8443": "[::1]:8443", "goreeshield-no-such-name:8443": ""} {
+		got, err := (settings{Listen: listen}).address(t.Context())
+		if got != want || (err == nil) != (want != "") {
+			t.Error(listen, got, err)
+		}
+	}
+	// The machine's own name leads to one address or to none, never to all.
+	name, err := os.Hostname()
+	if err != nil || !hostName.MatchString(name) {
+		t.Skip("this machine has no plain name")
+	}
+	if got, err := (settings{Listen: name + ":8443"}).address(t.Context()); err == nil && (strings.HasPrefix(got, "0.0.0.0") || strings.HasPrefix(got, "[::]")) {
+		t.Error("the name leads to every address", got)
+	}
+}
+
+func TestNewKeyPrintsOnlyThePublicHalf(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "client.key")
+	var out strings.Builder
+	if err := run(t.Context(), []string{"--new-key", path}, &out); err != nil {
+		t.Fatal(err)
+	}
+	key, err := accesstoken.LoadClientKey(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := accesstoken.PublicKeys(key)
+	if err != nil || strings.TrimSpace(out.String()) != string(want) {
+		t.Fatal("printed something else than the public half", err)
+	}
+	for name, args := range map[string][]string{
+		"an existing file": {"--new-key", path}, "a relative path": {"--new-key", "client.key"},
+		"with settings": {"--new-key", path + "2", "--config", path}, "two actions": {"--config", path, "--check", "--restore", path},
+	} {
+		if run(t.Context(), args, io.Discard) == nil {
+			t.Error("accepted", name)
+		}
+	}
+	if again, err := accesstoken.LoadClientKey(path); err != nil || again.String() != key.String() {
+		t.Error("replaced an existing key", err)
 	}
 }
 

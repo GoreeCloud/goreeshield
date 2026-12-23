@@ -18,6 +18,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"syscall"
 	"time"
@@ -83,28 +84,52 @@ func clientKey(path string) (*accesstoken.ClientKey, error) {
 	return key, nil
 }
 
-func load(path string) (settings, web.Config, error) {
+func readSettings(path string) (settings, error) {
 	var s settings
 	raw, err := readFile(path, false)
 	if err != nil {
-		return s, web.Config{}, err
+		return s, err
 	}
 	dec := json.NewDecoder(strings.NewReader(string(raw)))
 	dec.DisallowUnknownFields()
 	if choices.ValidateUniqueJSON(raw) != nil || dec.Decode(&s) != nil {
-		return s, web.Config{}, errors.New("the settings file has unknown, repeated or invalid fields")
+		return s, errors.New("the settings file has unknown, repeated or invalid fields")
 	}
 	for name, value := range map[string]string{"public_url": s.PublicURL, "listen": s.Listen, "tls_certificate": s.TLSCertificate, "tls_key": s.TLSKey,
 		"issuer": s.Issuer, "client_id": s.ClientID, "client_key_file": s.ClientKeyFile, "api_key_file": s.APIKeyFile,
 		"instance": s.Instance, "data_directory": s.DataDirectory, "assets": s.Assets} {
 		if value == "" {
-			return s, web.Config{}, fmt.Errorf("the settings file does not set %s", name)
+			return s, fmt.Errorf("the settings file does not set %s", name)
 		}
 	}
 	// Naming an address is a deliberate choice; "every address" is not one.
 	host, _, err := net.SplitHostPort(s.Listen)
-	if ip := net.ParseIP(host); err != nil || ip == nil || ip.IsUnspecified() {
-		return s, web.Config{}, errors.New("listen must name one IP address and port")
+	if ip := net.ParseIP(host); err != nil || ip != nil && ip.IsUnspecified() || ip == nil && !hostName.MatchString(host) {
+		return s, errors.New("listen must name one IP address, or a name that leads to one, and a port")
+	}
+	return s, nil
+}
+
+var hostName = regexp.MustCompile(`^[a-z][a-z0-9-]{0,62}$`)
+
+// address turns listen into one IP address and port. A container gets its
+// address when it starts, so there listen holds its name on one network.
+func (s settings) address(ctx context.Context) (string, error) {
+	host, port, _ := net.SplitHostPort(s.Listen)
+	if net.ParseIP(host) != nil {
+		return s.Listen, nil
+	}
+	found, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+	if err != nil || len(found) != 1 || found[0].IsUnspecified() {
+		return "", errListen
+	}
+	return net.JoinHostPort(found[0].Unmap().String(), port), nil
+}
+
+func load(path string) (settings, web.Config, error) {
+	s, err := readSettings(path)
+	if err != nil {
+		return s, web.Config{}, err
 	}
 	c := web.Config{PublicURL: s.PublicURL, Issuer: s.Issuer, ClientID: s.ClientID, Instance: s.Instance, Directory: s.DataDirectory, Services: s.Services}
 	if c.ClientKey, err = clientKey(s.ClientKeyFile); err != nil {
@@ -129,16 +154,79 @@ func load(path string) (settings, web.Config, error) {
 	return s, c, nil
 }
 
+// check asks the running service for its page, the way the web server would.
+func check(ctx context.Context, path string) error {
+	s, err := readSettings(path)
+	if err != nil {
+		return err
+	}
+	certificate, err := readFile(s.TLSCertificate, false)
+	trusted := x509.NewCertPool()
+	if err != nil || !trusted.AppendCertsFromPEM(certificate) {
+		return errors.New("tls_certificate is not a certificate file")
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	address, err := s.address(ctx)
+	if err != nil {
+		return err
+	}
+	name := strings.TrimPrefix(s.PublicURL, "https://")
+	server, _, err := net.SplitHostPort(name)
+	if err != nil {
+		server = name
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://"+address+"/", nil)
+	if err != nil {
+		return errNoAnswer
+	}
+	request.Host = name
+	transport := &http.Transport{TLSClientConfig: &tls.Config{RootCAs: trusted, ServerName: server}, DisableKeepAlives: true}
+	response, err := transport.RoundTrip(request)
+	if err != nil {
+		return errNoAnswer
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return errNoAnswer
+	}
+	return nil
+}
+
+// newKey makes a private key and prints only the public half, for Identity.
+func newKey(path string, out io.Writer) error {
+	key, err := accesstoken.NewClientKey()
+	if err != nil {
+		return errors.New("cannot make a key")
+	}
+	if !filepath.IsAbs(path) || key.Save(path) != nil {
+		return errors.New("cannot create the key file; name an absolute path that does not exist yet")
+	}
+	public, err := accesstoken.PublicKeys(key)
+	if err != nil {
+		return errors.New("cannot read the new key")
+	}
+	_, err = fmt.Fprintln(out, string(public))
+	return err
+}
+
 func run(ctx context.Context, args []string, out io.Writer) error {
 	flags := flag.NewFlagSet("goreeshield-web", flag.ContinueOnError)
 	flags.SetOutput(out)
 	path := flags.String("config", "", "absolute path of the settings file")
 	backup := flags.String("restore", "", "copy choices from this backup folder into the empty data folder, all turned off, then stop")
+	checking := flags.Bool("check", false, "ask the running service for its page, then stop")
+	key := flags.String("new-key", "", "make a private key in this new file and print its public half, then stop")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
-	if flags.NArg() != 0 || *path == "" {
-		return errors.New("--config is required")
+	if chosen := flags.NFlag(); flags.NArg() == 0 && *key != "" && chosen == 1 {
+		return newKey(*key, out)
+	} else if flags.NArg() != 0 || *path == "" || *key != "" || chosen > 2 {
+		return errors.New("--config is required, with at most one of --check and --restore; --new-key stands alone")
+	}
+	if *checking {
+		return check(ctx, *path)
 	}
 	s, c, err := load(*path)
 	if err != nil {
@@ -165,7 +253,11 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	listener, err := net.Listen("tcp", s.Listen)
+	address, err := s.address(starting)
+	if err != nil {
+		return err
+	}
+	listener, err := net.Listen("tcp", address)
 	if err != nil {
 		return errListen
 	}
@@ -185,14 +277,15 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 }
 
 var (
-	errListen  = errors.New("cannot listen on the configured address")
-	errStopped = errors.New("the service stopped unexpectedly")
+	errListen   = errors.New("cannot listen on the configured address")
+	errStopped  = errors.New("the service stopped unexpectedly")
+	errNoAnswer = errors.New("the service does not answer with its page")
 )
 
 // exitCode tells a service manager whether trying again can help. 78 is the
 // usual code for a configuration problem, which needs a person.
 func exitCode(err error) int {
-	if errors.Is(err, web.ErrIdentity) || errors.Is(err, errListen) || errors.Is(err, errStopped) {
+	if errors.Is(err, web.ErrIdentity) || errors.Is(err, errListen) || errors.Is(err, errStopped) || errors.Is(err, errNoAnswer) {
 		return 1
 	}
 	return 78

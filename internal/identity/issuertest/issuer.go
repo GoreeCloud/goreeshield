@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"html"
 	"maps"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -73,7 +74,11 @@ type Issuer struct {
 	proofs   map[string]bool              // each works once
 }
 
-func New(t TB) *Issuer {
+func New(t TB) *Issuer { return NewAt(t, nil, "") }
+
+// NewAt listens on l and calls itself by url, for a rehearsal in containers.
+// Its certificate is valid for example.com.
+func NewAt(t TB, l net.Listener, url string) *Issuer {
 	t.Helper()
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
@@ -84,7 +89,17 @@ func New(t TB) *Issuer {
 	i.WebKey, i.APIKey = NewKey(t), NewKey(t)
 	i.Register(t, WebApp, i.WebKey)
 	i.Register(t, "shield-api", i.APIKey)
-	i.Server = httptest.NewTLSServer(http.HandlerFunc(i.serve))
+	i.Server = httptest.NewUnstartedServer(http.HandlerFunc(i.serve))
+	if l != nil {
+		_ = i.Listener.Close()
+		i.Listener = l
+	}
+	i.set(func() {
+		i.StartTLS()
+		if url != "" {
+			i.URL = url
+		}
+	})
 	t.Cleanup(i.Close)
 	return i
 }
@@ -157,8 +172,17 @@ func NewKey(t TB) *accesstoken.ClientKey {
 func (i *Issuer) Register(t TB, client string, keys ...*accesstoken.ClientKey) {
 	t.Helper()
 	raw, err := accesstoken.PublicKeys(keys...)
+	if err != nil {
+		t.Fatal("cannot register keys", err)
+	}
+	i.RegisterPublic(t, client, raw)
+}
+
+// RegisterPublic does the same with the public halves only, as Identity gets them.
+func (i *Issuer) RegisterPublic(t TB, client string, raw []byte) {
+	t.Helper()
 	var set jose.JSONWebKeySet
-	if err != nil || json.Unmarshal(raw, &set) != nil {
+	if err := json.Unmarshal(raw, &set); err != nil || len(set.Keys) == 0 {
 		t.Fatal("cannot register keys", err)
 	}
 	i.set(func() { i.accepted[client] = set.Keys })
