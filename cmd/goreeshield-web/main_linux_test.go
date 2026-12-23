@@ -12,6 +12,7 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"io"
 	"maps"
 	"math/big"
@@ -62,6 +63,16 @@ func (f *files) config(s map[string]string) string {
 	return f.write("settings.json", string(body), 0o600)
 }
 
+func freeAddress(t *testing.T) string {
+	t.Helper()
+	reserved, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reserved.Close()
+	return reserved.Addr().String()
+}
+
 func setup(t *testing.T) *files {
 	t.Helper()
 	issuer := issuertest.New(t)
@@ -88,12 +99,7 @@ func setup(t *testing.T) *files {
 		t.Fatal(err)
 	}
 	f.write("page/index.html", "<html>page</html>", 0o600)
-	reserved, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	address := reserved.Addr().String()
-	_ = reserved.Close()
+	address := freeAddress(t)
 	f.settings = map[string]string{
 		"public_url": "https://" + address, "listen": address,
 		"tls_certificate": f.write("site.crt", block("CERTIFICATE", cert), 0o644), "tls_key": f.write("site.key", block("PRIVATE KEY", private), 0o600),
@@ -228,7 +234,7 @@ func TestExitCodeSaysWhetherToRetry(t *testing.T) {
 
 func TestRestoreThenStart(t *testing.T) {
 	f := setup(t)
-	start := func(s map[string]string) error {
+	startOnce := func(s map[string]string) error {
 		ctx, cancel := context.WithCancel(t.Context())
 		out, in := io.Pipe()
 		done := make(chan error, 1)
@@ -240,6 +246,18 @@ func TestRestoreThenStart(t *testing.T) {
 		_, _ = bufio.NewReader(out).ReadString('\n')
 		cancel()
 		return <-done
+	}
+	// Another program can take a free port before the service listens on it.
+	start := func(s map[string]string) error {
+		s = maps.Clone(s)
+		for range 5 {
+			s["listen"] = freeAddress(t)
+			s["public_url"] = "https://" + s["listen"]
+			if err := startOnce(s); !errors.Is(err, errListen) {
+				return err
+			}
+		}
+		return errListen
 	}
 	if err := start(f.settings); err != nil {
 		t.Fatal(err)
