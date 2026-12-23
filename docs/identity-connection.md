@@ -1,5 +1,9 @@
 # Connection to GoreeCloud Identity
 
+**Internal document revision:** rev.1
+
+**Last edited:** 2026-12-23T19:08:20+00:00
+
 GoreeShield can verify a person with GoreeCloud Identity and let them see and change only their own privacy choices. This is tested code, not a running service: no real issuer, app, credential or account is configured, and the registered purposes are still synthetic.
 
 It follows Identity's [service access-token profile](https://github.com/GoreeCloud/identity/blob/main/docs/SERVICE-ACCESS-TOKENS.md).
@@ -11,8 +15,9 @@ It follows Identity's [service access-token profile](https://github.com/GoreeClo
 | Audience | `shield-api` |
 | `shield.choices.read` | See current choices and preview a change |
 | `shield.choices.write` | Allow or withdraw a purpose |
+| `shield.consent.read` | Let a listed service ask about one purpose, for the person it is serving |
 
-The founder approved these names on December 22, 2026. Each permission is checked by itself: read never allows a change, and write never allows a view.
+The founder approved the first two names on December 22, 2026. The third is proposed and not registered. Each permission is checked by itself: read never allows a change, and write never allows a view.
 
 Only a signed-in person using a listed app is accepted. Service accounts are refused, because a privacy choice belongs to a person.
 
@@ -26,6 +31,37 @@ Only a signed-in person using a listed app is accepted. Service accounts are ref
 If Identity cannot be reached, the call is refused as unavailable. An earlier answer is never reused, so **a person cannot withdraw a choice while Identity is down**. An application that enforces a choice must therefore stop optional processing when it cannot confirm the choice.
 
 GoreeShield proves who it is to Identity with a [private key](signed-in-privacy-center.md#keys), never a shared secret.
+
+## How a service asks
+
+An application that acts on a choice has to ask before it acts. Open Sync is the first one.
+
+1. The person's app calls the service with a token for that service. The service [exchanges it at Identity](https://github.com/GoreeCloud/identity/blob/main/docs/SERVICE-ACCESS-TOKENS.md#calling-another-service-for-a-caller) for one that only GoreeShield accepts. It still names the person.
+2. The service sends that token and one purpose:
+
+   ```http
+   POST /service/v1/consent
+   Authorization: Bearer <exchanged token>
+   Content-Type: application/json
+
+   {"purpose": "demo-app-sync"}
+   ```
+
+3. GoreeShield answers `{"allowed": true}` or `{"allowed": false}`. It is `true` only for a current choice under the current notice.
+
+| Status | Meaning |
+| --- | --- |
+| 200 | The answer. It counts for this one action. Do not store it |
+| 400 | The question is not in this form |
+| 401 | The token is not accepted |
+| 403 | A browser asked, or this purpose does not belong to this service |
+| 503 | No answer is possible now |
+
+**Anything but `true` means no.** A service that gets no answer must not go on.
+
+The owner lists each service and its purposes in the [`services` setting](signed-in-privacy-center.md#settings). Without it, this address does not exist. A service learns the answer to its own question only: not the other choices, when one changed, or whether another purpose exists. It can never change a choice.
+
+GoreeShield does not check what a service does with the answer.
 
 ## Keeping people apart
 
@@ -48,5 +84,5 @@ The checks come from Identity's [shared Go module](https://github.com/GoreeCloud
 ## Still needed before real use
 
 - Encrypted storage. The [web service](signed-in-privacy-center.md) has request limits, and tested backup and restore.
-- Enforcement by the application that owns the data.
+- Enforcement by each application that owns data. Open Sync is the first to ask.
 - Real app registration and a deployed issuer, each with its own approval.

@@ -29,6 +29,7 @@ var fixtureIssuer = regexp.MustCompile(`^https://127\.0\.0\.1:18765/realms/ident
 type config struct {
 	Issuer, Key, CAFile, Instance, Directory string // Key is the path of a key file
 	Clients                                  []string
+	Services                                 map[string][]string
 }
 
 type call struct {
@@ -37,6 +38,7 @@ type call struct {
 
 type reply struct {
 	OK       bool           `json:"ok"`
+	Allowed  *bool          `json:"allowed,omitempty"`
 	View     *personal.View `json:"view,omitempty"`
 	Reviewed string         `json:"reviewed,omitempty"`
 	Refused  string         `json:"refused,omitempty"`
@@ -44,6 +46,7 @@ type reply struct {
 
 func answer(s *personal.Service, c call) (reply, error) {
 	var view personal.View
+	var allowed bool
 	var digest string
 	var err error
 	ctx := context.Background()
@@ -58,6 +61,8 @@ func answer(s *personal.Service, c call) (reply, error) {
 		view, err = s.Withdraw(ctx, c.Token, c.Purpose)
 	case "withdraw-all":
 		view, err = s.Withdraw(ctx, c.Token)
+	case "consented":
+		allowed, err = s.Consented(ctx, c.Token, c.Purpose)
 	default:
 		return reply{}, errors.New("unknown call")
 	}
@@ -72,6 +77,9 @@ func answer(s *personal.Service, c call) (reply, error) {
 	}
 	if c.Do == "explain" {
 		return reply{OK: true, Reviewed: digest}, nil
+	}
+	if c.Do == "consented" {
+		return reply{OK: true, Allowed: &allowed}, nil
 	}
 	return reply{OK: true, View: &view}, nil
 }
@@ -91,7 +99,7 @@ func run(in io.Reader, out io.Writer, issuers *regexp.Regexp) error {
 	if err != nil {
 		return err
 	}
-	connection, err := identity.Connect(context.Background(), identity.Config{Issuer: c.Issuer, Key: key, Clients: c.Clients, Instance: c.Instance, RootCAs: roots})
+	connection, err := identity.Connect(context.Background(), identity.Config{Issuer: c.Issuer, Key: key, Clients: c.Clients, Instance: c.Instance, RootCAs: roots, Services: c.Services})
 	if err != nil {
 		return err
 	}

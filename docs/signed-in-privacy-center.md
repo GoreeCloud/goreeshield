@@ -1,5 +1,9 @@
 # Signed-in Privacy Center
 
+**Internal document revision:** rev.1
+
+**Last edited:** 2026-12-23T19:08:20+00:00
+
 Status: development. `goreeshield-web` puts the Privacy Center behind
 GoreeCloud Identity sign-in, so each person sees and changes only their own
 choices. The purposes are still made-up examples and no application follows
@@ -48,8 +52,8 @@ kept, and nothing is assumed to be allowed.
 
 ## Settings
 
-There are no defaults. The service stops if a setting is missing, unknown,
-repeated or unsafe. Run it with `goreeshield-web --config /absolute/settings.json`:
+There are no defaults. The service stops if a required setting is missing, or if
+any setting is unknown, repeated or unsafe. Run it with `goreeshield-web --config /absolute/settings.json`:
 
 | Setting | Meaning |
 | --- | --- |
@@ -63,6 +67,7 @@ repeated or unsafe. Run it with `goreeshield-web --config /absolute/settings.jso
 | `instance` | Name of this GoreeShield installation |
 | `data_directory` | Private folder for choices |
 | `assets` | Folder of the built page (`web/dist`) |
+| `services` | Optional. Services that may [ask about a purpose](identity-connection.md#how-a-service-asks), for example `{"opensync-api": ["demo-app-sync"]}` |
 
 The two keys must be different, in files that only the service's account can read. Register
 `<public_url>/callback` as the client's only redirect address, and include the
@@ -104,7 +109,8 @@ not retry, if the settings or the choices folder need a person: exit code 78.
 
 **Upgrade:** back up, stop, replace the program and the page, start. A restart
 signs everyone out. To go back, put the previous program and page in place; the
-stored choices are the same in both. Restart it after renewing its certificate.
+stored choices are the same in both, with one exception: a version that does not
+know a purpose cannot read the choices of someone who already decided about it. Restart it after renewing its certificate.
 
 Every change is rehearsed on a disposable GitHub machine with made-up people:
 install, backup while running, upgrade, new keys, a lost folder, a rolled-back disk,

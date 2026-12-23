@@ -35,6 +35,8 @@ import (
 const (
 	// CallbackPath is the only redirect address to register for this service.
 	CallbackPath = "/callback"
+	// ConsentPath is for other services, never for a browser.
+	ConsentPath = "/service/v1/consent"
 
 	// The __Host- prefix makes browsers insist on HTTPS, this exact host and
 	// the whole site, so no other host can set or shadow these cookies.
@@ -66,6 +68,7 @@ type Config struct {
 	Directory string         // Private folder for choices.
 	RootCAs   *x509.CertPool // Nil uses the system roots.
 	Files     map[string][]byte
+	Services  map[string][]string // Optional. Services that may ask, and the purposes each may name.
 }
 
 type Server struct {
@@ -74,6 +77,7 @@ type Server struct {
 	choices      *personal.Service
 	store        *store
 	visitors     *rate.Limiter // everyone who has not signed in, together
+	services     bool
 	now          func() time.Time
 
 	issuer          string
@@ -95,7 +99,7 @@ func New(ctx context.Context, c Config) (*Server, error) {
 	if err != nil {
 		return nil, ErrConfiguration
 	}
-	connection, err := identity.Connect(ctx, identity.Config{Issuer: c.Issuer, Key: c.APIKey, Clients: []string{c.ClientID}, Instance: c.Instance, RootCAs: c.RootCAs})
+	connection, err := identity.Connect(ctx, identity.Config{Issuer: c.Issuer, Key: c.APIKey, Clients: []string{c.ClientID}, Instance: c.Instance, RootCAs: c.RootCAs, Services: c.Services})
 	if errors.Is(err, identity.ErrConfiguration) {
 		return nil, ErrConfiguration
 	}
@@ -110,7 +114,7 @@ func New(ctx context.Context, c Config) (*Server, error) {
 		return nil, err
 	}
 	s := &Server{host: public.Host, origin: c.PublicURL, assets: assets, choices: service, store: newStore(time.Now),
-		visitors: rate.NewLimiter(20, 100), now: time.Now, issuer: c.Issuer, client: identityClient(c)}
+		visitors: rate.NewLimiter(20, 100), services: len(c.Services) > 0, now: time.Now, issuer: c.Issuer, client: identityClient(c)}
 	provider, err := oidc.NewProvider(oidc.ClientContext(ctx, s.client), c.Issuer)
 	if err != nil {
 		return nil, ErrIdentity
@@ -232,6 +236,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Request refused", http.StatusForbidden)
 		return
 	}
+	if r.URL.Path == ConsentPath && s.services {
+		s.consent(w, r)
+		return
+	}
 	if !strings.HasPrefix(r.URL.Path, "/api/") {
 		s.assets.ServeHTTP(w, r)
 		return
@@ -241,6 +249,49 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.api(w, r)
+}
+
+// consent answers one question from a service about the person it is serving.
+// Nothing but an exchanged token identifies either of them.
+func (s *Server) consent(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		webui.RefuseMethod(w, "POST")
+		return
+	}
+	for _, name := range []string{"Origin", "Cookie", "Sec-Fetch-Site"} {
+		if len(r.Header.Values(name)) != 0 {
+			http.Error(w, "Request refused", http.StatusForbidden)
+			return
+		}
+	}
+	given := r.Header.Values("Authorization")
+	token, bearer := "", false
+	if len(given) == 1 {
+		token, bearer = strings.CutPrefix(given[0], "Bearer ")
+	}
+	var ask struct {
+		Purpose string `json:"purpose"`
+	}
+	var allowed bool
+	err := personal.ErrDenied
+	if bearer {
+		if webui.ReadJSON(w, r, &ask) != nil {
+			http.Error(w, "Invalid question", http.StatusBadRequest)
+			return
+		}
+		allowed, err = s.choices.Consented(r.Context(), token, ask.Purpose)
+	}
+	switch {
+	case err == nil:
+		webui.WriteJSON(w, map[string]bool{"allowed": allowed})
+	case errors.Is(err, personal.ErrDenied):
+		w.Header().Set("WWW-Authenticate", `Bearer error="invalid_token"`)
+		http.Error(w, "Not accepted", http.StatusUnauthorized)
+	case errors.Is(err, personal.ErrInvalid):
+		http.Error(w, "Not a purpose of this service", http.StatusForbidden)
+	default:
+		http.Error(w, "Choices are unavailable", http.StatusServiceUnavailable)
+	}
 }
 
 func (s *Server) sameOrigin(r *http.Request) bool {
