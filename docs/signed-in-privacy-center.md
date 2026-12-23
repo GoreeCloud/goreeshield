@@ -152,6 +152,7 @@ the demo as a real service.
 ## Before real use
 
 - Rehearse backup and restore on the real server.
-- Approved app icon, and the founder's approval of a deployment.
+- A sign-in page with GoreeShield's own artwork. The current one is plain.
+- The founder's approval of a deployment. The app icon was approved on December 23, 2026.
 
 One server process keeps all sessions, so running two copies is not supported.

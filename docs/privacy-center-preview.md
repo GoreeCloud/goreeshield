@@ -56,7 +56,9 @@ The token protects against other websites. It is **not authentication**: another
 
 React, Vite, Playwright and axe are pinned in `web/package-lock.json`. The published GoreeCloud UI 1.1.0 package (MIT) is stored in `web/vendor` with its release checksum. Only React, React DOM and GoreeCloud UI reach the built page. There are no remote fonts, scripts or telemetry.
 
-The `moss` accent and the shield glyph, including the browser icon, come from GoreeCloud UI. The founder approved both as GoreeShield's official look on December 22, 2026.
+The `moss` accent comes from GoreeCloud UI. The founder approved the green as part of GoreeShield's look on December 22, 2026.
+
+The browser icon and the icon in the page header are the official app icon, “Cover the lens”, which the founder approved on December 23, 2026. `web/src/icon.svg` is a byte-for-byte copy of [`products/goreeshield/app-icon.svg`](https://github.com/GoreeCloud/brand-assets/tree/main/products/goreeshield) in brand-assets, and a test checks its SHA-256.
 
 ## Verification boundary
 

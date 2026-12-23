@@ -3,8 +3,7 @@ body { margin: 0; }
 .shell { min-block-size: 100vh; }
 .shell > header { background: var(--gc-surface); }
 .identity { display: flex; align-items: center; gap: var(--gc-space-2); font-size: var(--gc-type-heading); }
-.identity .icon { color: var(--gc-brand); display: inline-flex; }
-.icon svg { inline-size: var(--gc-icon-lg); block-size: var(--gc-icon-lg); }
+.identity img { flex: none; }
 
 .account { display: flex; align-items: center; gap: var(--gc-space-3); min-inline-size: 0; }
 .account-name { overflow: hidden; max-inline-size: 16ch; color: var(--gc-text-soft); text-overflow: ellipsis; white-space: nowrap; }
