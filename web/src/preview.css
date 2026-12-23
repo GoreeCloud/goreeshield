@@ -48,6 +48,7 @@ h1, h2, h3 { margin: 0; }
 .sr-only { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 @media (max-width: 600px) {
+  .identity img { inline-size: 28px; block-size: 28px; }
   .shell > header nav { order: 3; inline-size: 100%; }
   .account-name { max-inline-size: 10ch; }
   .content { padding-block-start: var(--gc-space-5); }
@@ -59,4 +60,7 @@ h1, h2, h3 { margin: 0; }
 }
 @media (forced-colors: active) {
   .shell nav a[aria-current="page"] { border-block-end-color: Highlight; }
+}
+@media (max-width: 380px) {
+  .account-name { max-inline-size: 6ch; }
 }
