@@ -4,6 +4,7 @@ import (
 	"errors"
 	"maps"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -73,7 +74,7 @@ func TestReportNeverClaimsAnEffect(t *testing.T) {
 	if r.AllowedBefore || !r.AllowedAfter || r.BaseRevision != "0" || r.ResultRevision != "1" {
 		t.Fatal("unexpected transition", r)
 	}
-	if len(r.Unaffected) != 1 || r.Unaffected[0].ID != remote || r.Unaffected[0].Allowed {
+	if len(r.Unaffected) != len(choices.Registry())-1 || r.Unaffected[0].ID != remote || slices.ContainsFunc(r.Unaffected, func(p Other) bool { return p.ID == metrics || p.Allowed }) {
 		t.Fatal("unaffected purposes not disclosed", r.Unaffected)
 	}
 }

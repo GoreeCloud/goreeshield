@@ -18,11 +18,14 @@ var ErrUnavailable = errors.New("identity verification unavailable")
 // Claims must come from a trusted verifier, never a request-body assertion.
 // This struct is not itself cryptographic proof or an authorization token.
 type Claims struct {
-	Instance  string
-	Issuer    string
-	Audience  string
-	Subject   string
-	Tenant    string
+	Instance string
+	Issuer   string
+	Audience string
+	Subject  string
+	Tenant   string
+	// Service is set when a service asks for the person, and empty when the
+	// person's own app does.
+	Service   string
 	Scopes    []string
 	NotBefore time.Time
 	ExpiresAt time.Time

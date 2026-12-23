@@ -44,6 +44,8 @@ type settings struct {
 	Instance       string `json:"instance"`
 	DataDirectory  string `json:"data_directory"`
 	Assets         string `json:"assets"`
+	// Optional: services that may ask about a purpose, and which purposes.
+	Services map[string][]string `json:"services"`
 }
 
 func readFile(path string, private bool) ([]byte, error) {
@@ -104,7 +106,7 @@ func load(path string) (settings, web.Config, error) {
 	if ip := net.ParseIP(host); err != nil || ip == nil || ip.IsUnspecified() {
 		return s, web.Config{}, errors.New("listen must name one IP address and port")
 	}
-	c := web.Config{PublicURL: s.PublicURL, Issuer: s.Issuer, ClientID: s.ClientID, Instance: s.Instance, Directory: s.DataDirectory}
+	c := web.Config{PublicURL: s.PublicURL, Issuer: s.Issuer, ClientID: s.ClientID, Instance: s.Instance, Directory: s.DataDirectory, Services: s.Services}
 	if c.ClientKey, err = clientKey(s.ClientKeyFile); err != nil {
 		return s, web.Config{}, err
 	}

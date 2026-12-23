@@ -29,10 +29,11 @@ var (
 
 // Service holds no person. Each call establishes who is asking.
 type Service struct {
-	instance    string
-	read, write authz.Guard
-	directory   scoped.Directory
-	now         func() time.Time
+	instance             string
+	read, write, consent authz.Guard
+	services             map[string][]string
+	directory            scoped.Directory
+	now                  func() time.Time
 }
 
 func New(connection *identity.Connection, directory scoped.Directory) (*Service, error) {
@@ -43,6 +44,17 @@ func New(connection *identity.Connection, directory scoped.Directory) (*Service,
 	write, err := connection.Guard(identity.WriteScope)
 	if err != nil {
 		return nil, err
+	}
+	consent, err := connection.Guard(identity.ConsentScope)
+	if err != nil {
+		return nil, err
+	}
+	for _, purposes := range connection.Services() {
+		for _, id := range purposes {
+			if _, ok := choices.FindPurpose(id); !ok {
+				return nil, identity.ErrConfiguration
+			}
+		}
 	}
 	// Fail at startup, not on somebody's first request.
 	if _, err := directory.StoreInstance(connection.Instance(), "startup-check", "startup-check"); errors.Is(err, scoped.ErrInvalidScope) {
@@ -55,7 +67,7 @@ func New(connection *identity.Connection, directory scoped.Directory) (*Service,
 	} else if err != nil {
 		return nil, ErrStorage
 	}
-	return &Service{instance: connection.Instance(), read: read, write: write, directory: directory, now: time.Now}, nil
+	return &Service{instance: connection.Instance(), read: read, write: write, consent: consent, services: connection.Services(), directory: directory, now: time.Now}, nil
 }
 
 // View is one person's current choices.
@@ -92,6 +104,10 @@ func (s *Service) own(ctx context.Context, guard authz.Guard, scope, token strin
 	if err != nil {
 		return choices.Store{}, err
 	}
+	return s.open(who)
+}
+
+func (s *Service) open(who authz.Claims) (choices.Store, error) {
 	store, err := s.directory.StoreInstance(s.instance, who.Tenant, who.Subject)
 	if errors.Is(err, scoped.ErrInvalidScope) {
 		return choices.Store{}, ErrDenied
@@ -112,6 +128,28 @@ func (s *Service) View(ctx context.Context, token string) (View, error) {
 		return View{}, ErrStorage
 	}
 	return view(state), nil
+}
+
+// Consented tells a service whether the person it is serving allows one purpose
+// right now. The service learns nothing about other purposes, and an unknown
+// purpose looks the same as one that belongs to another service.
+func (s *Service) Consented(ctx context.Context, token, purpose string) (bool, error) {
+	who, err := s.consent.Identify(ctx, token, s.instance, identity.ConsentScope)
+	if err != nil {
+		return false, err
+	}
+	if !slices.Contains(s.services[who.Service], purpose) {
+		return false, ErrInvalid
+	}
+	store, err := s.open(who)
+	if err != nil {
+		return false, err
+	}
+	state, err := store.Read()
+	if err != nil {
+		return false, ErrStorage
+	}
+	return state.Allowed(purpose), nil
 }
 
 // Explain describes a proposed change and returns the digest that Allow needs.
