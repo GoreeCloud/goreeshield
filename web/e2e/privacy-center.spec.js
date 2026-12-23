@@ -1,4 +1,5 @@
 import {spawn} from 'node:child_process';
+import {createHash} from 'node:crypto';
 import {once} from 'node:events';
 import {fileURLToPath} from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
@@ -8,6 +9,8 @@ const binary = process.env.GOREESHIELD_PREVIEW ?? fileURLToPath(new URL('../../g
 const assets = fileURLToPath(new URL('../dist', import.meta.url));
 const METRICS = 'Demonstration local metrics';
 const REMOTE = 'Demonstration remote assistance';
+// The app icon as the founder approved it, from products/goreeshield in brand-assets.
+const APPROVED_ICON = '7f92dfb63765bd7e25220ba317309917ea4a9ace52c81fcaf0034e4a27f670a6';
 
 const test = base.extend({
   server: async ({}, use) => {
@@ -161,3 +164,15 @@ for (const colorScheme of ['light', 'dark']) {
     await check('about');
   });
 }
+
+test('shows the approved app icon in the page and the browser tab', async ({center: page}) => {
+  const shown = page.getByRole('banner').locator('img');
+  await expect(shown).toHaveJSProperty('complete', true);
+  expect(await shown.evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
+  const addresses = [await shown.evaluate(image => image.src), await page.locator('link[rel="icon"]').evaluate(link => link.href)];
+  for (const address of addresses) {
+    const served = await page.request.get(address);
+    expect(served.headers()['content-type']).toContain('image/svg+xml');
+    expect(createHash('sha256').update(await served.body()).digest('hex')).toBe(APPROVED_ICON);
+  }
+});

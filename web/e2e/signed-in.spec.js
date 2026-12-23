@@ -113,10 +113,25 @@ test('a long account name stays on one line beside Sign out', async ({page, site
   await page.goto(site.url);
   await page.getByRole('button', {name: 'Sign in with Identity'}).click();
   await page.getByRole('link', {name: 'Continue as alex'}).click();
-  const button = await page.getByRole('button', {name: 'Sign out'}).boundingBox();
-  const brand = await page.getByText('GoreeShield', {exact: true}).first().boundingBox();
-  expect(Math.abs(button.y + button.height / 2 - brand.y - brand.height / 2)).toBeLessThan(12);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  const check = async () => {
+    const button = await page.getByRole('button', {name: 'Sign out'}).boundingBox();
+    const brand = await page.getByText('GoreeShield', {exact: true}).first().boundingBox();
+    expect(Math.abs(button.y + button.height / 2 - brand.y - brand.height / 2)).toBeLessThan(12);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  };
+  await check();
+  // Phones use different fonts, so the row must hold with wide letters too.
+  for (const font of ['', '* { font-family: monospace !important; }']) {
+    if (font) await page.evaluate(css => {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(css);
+      document.adoptedStyleSheets = [sheet];
+    }, font);
+    for (const width of [412, 360, 320]) {
+      await page.setViewportSize({width, height: 740});
+      await check();
+    }
+  }
 });
 
 test('says when sign-in did not finish or the service stopped', async ({page, site}) => {

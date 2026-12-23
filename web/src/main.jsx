@@ -1,9 +1,9 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {iconSvg} from '@goreecloud/ui/foundation';
 import '@goreecloud/ui/tokens.css';
 import '@goreecloud/ui/components.css';
 import './preview.css';
+import appIcon from './icon.svg';
 import {BUSY, CHANGED, REFUSED, SIGNED_OUT, explain, readChoices, readSession, recordChoice, signIn, signOut, withdrawAll} from './api.js';
 
 const OUT_OF_DATE = 'This page was out of date, so nothing was changed. Check whose choices these are.';
@@ -11,11 +11,6 @@ const VIEWS = [['choices', 'Choices'], ['activity', 'Activity'], ['about', 'Abou
 const SIGN_IN_FAILED = '#sign-in-failed';
 const viewFromHash = () => VIEWS.find(([id]) => '#' + id === window.location.hash)?.[0] ?? 'choices';
 const stateLabel = allowed => (allowed ? 'Allowed' : 'Off');
-
-// Only fixed glyph names from the pinned GC UI package reach this component.
-function Icon({name}) {
-  return <span className="icon" aria-hidden="true" dangerouslySetInnerHTML={{__html: iconSvg(name)}}/>;
-}
 
 function State({allowed}) {
   return <span className={'gc-badge ' + (allowed ? 'gc-badge--positive' : '')}>{stateLabel(allowed)}</span>;
@@ -106,7 +101,7 @@ function About({preview}) {
       : 'Your choices are kept on this GoreeShield server and only you can see or change them here. The purposes are still made-up examples, so no real application follows them yet.'}</p>
     <dl className="gc-details-list">
       <dt>Version</dt><dd>0.4.0 development preview</dd>
-      <dt>Design system</dt><dd>GoreeCloud UI 1.1.0 (MIT)</dd>
+      <dt>Design system</dt><dd>GoreeCloud UI 1.2.0 (MIT)</dd>
       <dt>License</dt><dd>Apache-2.0</dd>
       <dt>Bugs and known issues</dt><dd>github.com/GoreeCloud/goreeshield/issues</dd>
       <dt>Security reports</dt><dd>Do not post vulnerability details in a public issue.</dd>
@@ -224,7 +219,7 @@ function App() {
   return <div className="gc-content-first shell">
     <a className="gc-link-skip" href="#main" onClick={event => {event.preventDefault(); document.getElementById('main').focus();}}>Skip to content</a>
     <header className="gc-content-toolbar">
-      <div className="identity"><Icon name="shield"/><strong>GoreeShield</strong></div>
+      <div className="identity"><img src={appIcon} alt="" width="36" height="36"/><strong>GoreeShield</strong></div>
       <nav aria-label="Privacy Center">{VIEWS.map(([id, label]) => <a key={id} href={'#' + id} aria-current={view === id ? 'page' : undefined}>{label}</a>)}</nav>
       {session?.mode === 'signed-in'
         ? <div className="account">
