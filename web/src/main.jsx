@@ -106,7 +106,7 @@ function About({preview}) {
       : 'Your choices are kept on this GoreeShield server and only you can see or change them here. The purposes are still made-up examples, so no real application follows them yet.'}</p>
     <dl className="gc-details-list">
       <dt>Version</dt><dd>0.4.0 development preview</dd>
-      <dt>Design system</dt><dd>GoreeCloud UI 1.1.0 (MIT)</dd>
+      <dt>Design system</dt><dd>GoreeCloud UI 1.2.0 (MIT)</dd>
       <dt>License</dt><dd>Apache-2.0</dd>
       <dt>Bugs and known issues</dt><dd>github.com/GoreeCloud/goreeshield/issues</dd>
       <dt>Security reports</dt><dd>Do not post vulnerability details in a public issue.</dd>
