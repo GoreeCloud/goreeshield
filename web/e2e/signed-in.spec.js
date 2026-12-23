@@ -120,8 +120,18 @@ test('a long account name stays on one line beside Sign out', async ({page, site
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   };
   await check();
-  await page.setViewportSize({width: 360, height: 740});
-  await check();
+  // Phones use different fonts, so the row must hold with wide letters too.
+  for (const font of ['', '* { font-family: monospace !important; }']) {
+    if (font) await page.evaluate(css => {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(css);
+      document.adoptedStyleSheets = [sheet];
+    }, font);
+    for (const width of [412, 360, 320]) {
+      await page.setViewportSize({width, height: 740});
+      await check();
+    }
+  }
 });
 
 test('says when sign-in did not finish or the service stopped', async ({page, site}) => {
