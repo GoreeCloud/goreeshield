@@ -29,6 +29,7 @@ import (
 	"github.com/GoreeCloud/goreeshield/internal/personal"
 	"github.com/GoreeCloud/goreeshield/internal/scoped"
 	"github.com/GoreeCloud/goreeshield/internal/webui"
+	"github.com/GoreeCloud/identity/integrations/oidc/accesstoken"
 )
 
 const (
@@ -42,6 +43,7 @@ const (
 
 	identityTimeout  = 10 * time.Second
 	maxIdentityReply = 1024 * 1024
+	maxForm          = 64 * 1024
 	refreshEarly     = 15 * time.Second
 	clockTolerance   = 5 * time.Second
 )
@@ -55,15 +57,15 @@ var (
 
 // Config is complete or refused. There are no default addresses.
 type Config struct {
-	PublicURL    string // Exact HTTPS origin people open, without a trailing slash.
-	Issuer       string // Exact issuer of the one Identity Space served.
-	ClientID     string // This web app's Identity client.
-	ClientSecret string
-	APISecret    string // shield-api's own introspection credential.
-	Instance     string
-	Directory    string         // Private folder for choices.
-	RootCAs      *x509.CertPool // Nil uses the system roots.
-	Files        map[string][]byte
+	PublicURL string                 // Exact HTTPS origin people open, without a trailing slash.
+	Issuer    string                 // Exact issuer of the one Identity Space served.
+	ClientID  string                 // This web app's Identity client.
+	ClientKey *accesstoken.ClientKey // Proves to Identity that this is that web app.
+	APIKey    *accesstoken.ClientKey // Proves that this is shield-api. Never the same key.
+	Instance  string
+	Directory string         // Private folder for choices.
+	RootCAs   *x509.CertPool // Nil uses the system roots.
+	Files     map[string][]byte
 }
 
 type Server struct {
@@ -86,14 +88,14 @@ type Server struct {
 func New(ctx context.Context, c Config) (*Server, error) {
 	public, err := url.Parse(c.PublicURL)
 	if err != nil || public.Host == "" || public.Host != strings.ToLower(public.Host) || c.PublicURL != "https://"+public.Host ||
-		c.ClientID == "" || c.ClientID == identity.Audience || c.ClientSecret == "" || c.APISecret == "" {
+		c.ClientID == "" || c.ClientID == identity.Audience || c.ClientKey == nil || c.APIKey == nil || c.ClientKey.String() == c.APIKey.String() {
 		return nil, ErrConfiguration
 	}
 	assets, err := webui.NewAssets(c.Files)
 	if err != nil {
 		return nil, ErrConfiguration
 	}
-	connection, err := identity.Connect(ctx, identity.Config{Issuer: c.Issuer, Secret: c.APISecret, Clients: []string{c.ClientID}, Instance: c.Instance, RootCAs: c.RootCAs})
+	connection, err := identity.Connect(ctx, identity.Config{Issuer: c.Issuer, Key: c.APIKey, Clients: []string{c.ClientID}, Instance: c.Instance, RootCAs: c.RootCAs})
 	if errors.Is(err, identity.ErrConfiguration) {
 		return nil, ErrConfiguration
 	}
@@ -108,7 +110,7 @@ func New(ctx context.Context, c Config) (*Server, error) {
 		return nil, err
 	}
 	s := &Server{host: public.Host, origin: c.PublicURL, assets: assets, choices: service, store: newStore(time.Now),
-		visitors: rate.NewLimiter(20, 100), now: time.Now, issuer: c.Issuer, client: identityClient(c.RootCAs)}
+		visitors: rate.NewLimiter(20, 100), now: time.Now, issuer: c.Issuer, client: identityClient(c)}
 	provider, err := oidc.NewProvider(oidc.ClientContext(ctx, s.client), c.Issuer)
 	if err != nil {
 		return nil, ErrIdentity
@@ -127,8 +129,8 @@ func New(ctx context.Context, c Config) (*Server, error) {
 			return nil, ErrConfiguration
 		}
 	}
-	endpoint.AuthStyle = oauth2.AuthStyleInHeader
-	s.oauth = oauth2.Config{ClientID: c.ClientID, ClientSecret: c.ClientSecret, Endpoint: endpoint, RedirectURL: c.PublicURL + CallbackPath,
+	endpoint.AuthStyle = oauth2.AuthStyleInParams // The proof goes in the form.
+	s.oauth = oauth2.Config{ClientID: c.ClientID, Endpoint: endpoint, RedirectURL: c.PublicURL + CallbackPath,
 		Scopes: []string{oidc.ScopeOpenID, identity.ReadScope, identity.WriteScope}}
 	s.verifier = provider.Verifier(&oidc.Config{ClientID: c.ClientID, SupportedSigningAlgs: []string{oidc.RS256}, Now: func() time.Time { return s.now() }})
 	s.revokeURL = more.Revoke
@@ -139,11 +141,45 @@ func New(ctx context.Context, c Config) (*Server, error) {
 
 // identityClient never uses a proxy or follows a redirect, because these
 // requests carry credentials, and never reads an unbounded reply.
-func identityClient(roots *x509.CertPool) *http.Client {
+func identityClient(c Config) *http.Client {
 	return &http.Client{Timeout: identityTimeout,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-		Transport: bounded{&http.Transport{TLSClientConfig: &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12},
-			TLSHandshakeTimeout: identityTimeout, ForceAttemptHTTP2: true, MaxIdleConnsPerHost: 4, IdleConnTimeout: time.Minute}}}
+		Transport: signed{bounded{&http.Transport{TLSClientConfig: &tls.Config{RootCAs: c.RootCAs, MinVersion: tls.VersionTLS12},
+			TLSHandshakeTimeout: identityTimeout, ForceAttemptHTTP2: true, MaxIdleConnsPerHost: 4, IdleConnTimeout: time.Minute}}, c.ClientKey, c.ClientID, c.Issuer}}
+}
+
+// signed adds a new proof of this app's key to everything it posts to Identity:
+// finishing a sign-in, renewing access and signing out. No request can miss it,
+// and no secret is ever sent.
+type signed struct {
+	http.RoundTripper
+	key              *accesstoken.ClientKey
+	clientID, issuer string
+}
+
+func (s signed) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.Method != http.MethodPost {
+		return s.RoundTripper.RoundTrip(r)
+	}
+	if r.Body == nil {
+		return nil, ErrIdentity
+	}
+	raw, err := io.ReadAll(io.LimitReader(r.Body, maxForm+1))
+	_ = r.Body.Close()
+	if err != nil || len(raw) > maxForm {
+		return nil, ErrIdentity
+	}
+	form, err := url.ParseQuery(string(raw))
+	if err != nil || s.key.SignIn(form, s.clientID, s.issuer) != nil {
+		return nil, ErrIdentity
+	}
+	body := form.Encode()
+	proven := r.Clone(r.Context())
+	proven.Header.Del("Authorization")
+	proven.ContentLength = int64(len(body))
+	proven.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(strings.NewReader(body)), nil }
+	proven.Body, _ = proven.GetBody()
+	return s.RoundTripper.RoundTrip(proven)
 }
 
 type bounded struct{ http.RoundTripper }
@@ -460,7 +496,6 @@ func (s *Server) revoke(ctx context.Context, ended *session) {
 		return
 	}
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	request.SetBasicAuth(url.QueryEscape(s.oauth.ClientID), url.QueryEscape(s.oauth.ClientSecret))
 	if response, err := s.client.Do(request); err == nil {
 		_ = response.Body.Close()
 	}

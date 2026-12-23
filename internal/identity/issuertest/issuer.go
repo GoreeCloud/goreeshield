@@ -22,14 +22,14 @@ import (
 
 	"github.com/go-jose/go-jose/v4"
 	"github.com/go-jose/go-jose/v4/jwt"
+
+	"github.com/GoreeCloud/identity/integrations/oidc/accesstoken"
 )
 
 const (
-	Secret    = "synthetic/synthetic+synthetic=synthetic" // must be form-encoded when sent
-	App       = "shield-app"
-	Program   = "shield-worker"
-	WebApp    = "shield-web"
-	WebSecret = "synthetic-web-secret-0123456789abcdef"
+	App     = "shield-app"
+	Program = "shield-worker"
+	WebApp  = "shield-web"
 )
 
 // People can sign in. A name appears only in the ID token, never in an access token.
@@ -57,6 +57,8 @@ type grant struct {
 // can show that the issuer itself, not only the key, separates Spaces.
 type Issuer struct {
 	*httptest.Server
+	WebKey, APIKey *accesstoken.ClientKey // for WebApp and shield-api
+
 	key      *rsa.PrivateKey
 	mu       sync.Mutex
 	revoked  map[string]bool
@@ -67,6 +69,8 @@ type Issuer struct {
 	checks   int // introspection requests received
 	lifetime int64
 	tamper   func(kind string, claims Claims)
+	accepted map[string][]jose.JSONWebKey // public keys registered for each client
+	proofs   map[string]bool              // each works once
 }
 
 func New(t TB) *Issuer {
@@ -75,7 +79,11 @@ func New(t TB) *Issuer {
 	if err != nil {
 		t.Fatal(err)
 	}
-	i := &Issuer{key: key, revoked: map[string]bool{}, codes: map[string]grant{}, refresh: map[string]grant{}, lifetime: 300}
+	i := &Issuer{key: key, revoked: map[string]bool{}, codes: map[string]grant{}, refresh: map[string]grant{}, lifetime: 300,
+		accepted: map[string][]jose.JSONWebKey{}, proofs: map[string]bool{}}
+	i.WebKey, i.APIKey = NewKey(t), NewKey(t)
+	i.Register(t, WebApp, i.WebKey)
+	i.Register(t, "shield-api", i.APIKey)
 	i.Server = httptest.NewTLSServer(http.HandlerFunc(i.serve))
 	t.Cleanup(i.Close)
 	return i
@@ -98,8 +106,7 @@ func (i *Issuer) serve(w http.ResponseWriter, r *http.Request) {
 		out = jose.JSONWebKeySet{Keys: []jose.JSONWebKey{{Key: &i.key.PublicKey, KeyID: "current", Algorithm: "RS256", Use: "sig"}}}
 	case "introspect":
 		i.checks++
-		if _, password, _ := r.BasicAuth(); i.down || password != url.QueryEscape(Secret) {
-			w.WriteHeader(http.StatusServiceUnavailable)
+		if !i.known(w, r, space, "shield-api") {
 			return
 		}
 		var claims Claims
@@ -119,8 +126,7 @@ func (i *Issuer) serve(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte("<!doctype html><title>Signed out</title><p>Signed out of the test Identity."))
 		return
 	case "token", "revoke":
-		if id, password, _ := r.BasicAuth(); i.down || id != WebApp || password != WebSecret {
-			w.WriteHeader(http.StatusServiceUnavailable)
+		if !i.known(w, r, space, WebApp) {
 			return
 		}
 		if name == "revoke" {
@@ -135,6 +141,66 @@ func (i *Issuer) serve(w http.ResponseWriter, r *http.Request) {
 		out = tokens
 	}
 	_ = json.NewEncoder(w).Encode(out)
+}
+
+// NewKey makes a key that nobody has registered yet.
+func NewKey(t TB) *accesstoken.ClientKey {
+	t.Helper()
+	key, err := accesstoken.NewClientKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return key
+}
+
+// Register replaces the public keys that a client may sign in with.
+func (i *Issuer) Register(t TB, client string, keys ...*accesstoken.ClientKey) {
+	t.Helper()
+	raw, err := accesstoken.PublicKeys(keys...)
+	var set jose.JSONWebKeySet
+	if err != nil || json.Unmarshal(raw, &set) != nil {
+		t.Fatal("cannot register keys", err)
+	}
+	i.set(func() { i.accepted[client] = set.Keys })
+}
+
+// known requires i.mu. Like Identity, it accepts a client only by a new, short
+// proof for this Space, signed with a registered key, and never by a secret.
+func (i *Issuer) known(w http.ResponseWriter, r *http.Request, space, client string) bool {
+	if i.down {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		return false
+	}
+	if i.proven(r, space, client) {
+		return true
+	}
+	w.WriteHeader(http.StatusUnauthorized)
+	_ = json.NewEncoder(w).Encode(Claims{"error": "invalid_client"})
+	return false
+}
+
+func (i *Issuer) proven(r *http.Request, space, client string) bool {
+	if r.PostFormValue("client_id") != client || len(r.PostForm["client_assertion"]) != 1 || r.PostForm.Has("client_secret") || r.Header.Get("Authorization") != "" ||
+		r.PostForm.Get("client_assertion_type") != "urn:ietf:params:oauth:client-assertion-type:jwt-bearer" || r.URL.RawQuery != "" {
+		return false
+	}
+	proof, err := jwt.ParseSigned(r.PostForm.Get("client_assertion"), []jose.SignatureAlgorithm{jose.ES256})
+	if err != nil {
+		return false
+	}
+	for _, key := range i.accepted[client] {
+		var c jwt.Claims
+		if key.KeyID != proof.Headers[0].KeyID || proof.Claims(key.Key, &c) != nil {
+			continue
+		}
+		if c.Issuer != client || c.Subject != client || len(c.Audience) != 1 || c.Audience[0] != space || c.ID == "" || i.proofs[c.ID] ||
+			c.Expiry == nil || c.IssuedAt == nil || !time.Now().Before(c.Expiry.Time()) || c.Expiry.Time().Sub(c.IssuedAt.Time()) > time.Minute {
+			return false
+		}
+		i.proofs[c.ID] = true
+		return true
+	}
+	return false
 }
 
 func (i *Issuer) authorize(w http.ResponseWriter, r *http.Request) {

@@ -53,7 +53,7 @@ func run() error {
 	site := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { handler.ServeHTTP(w, r) }))
 	address := "https://" + site.Listener.Addr().String()
 	handler, err = web.New(ctx, web.Config{PublicURL: address, Issuer: issuer.Space("personal"), ClientID: issuertest.WebApp,
-		ClientSecret: issuertest.WebSecret, APISecret: issuertest.Secret, Instance: "demo", Directory: filepath.Join(folder, "choices"),
+		ClientKey: issuer.WebKey, APIKey: issuer.APIKey, Instance: "demo", Directory: filepath.Join(folder, "choices"),
 		RootCAs: issuer.Roots(), Files: files})
 	if err != nil {
 		return err

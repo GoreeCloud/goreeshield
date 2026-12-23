@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/GoreeCloud/goreeshield/internal/identity/issuertest"
+	"github.com/GoreeCloud/identity/integrations/oidc/accesstoken"
 )
 
 // TestServiceRehearsal installs the service on a disposable machine and walks
@@ -92,10 +93,18 @@ func TestServiceRehearsal(t *testing.T) {
 		return path
 	}
 	issuerCA := write("issuer.crt", pemCertificate(f.issuer.Certificate()))
+	save := func(name string, key *accesstoken.ClientKey) {
+		t.Helper()
+		if err := key.Save(filepath.Join(settings, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save("client.key", f.issuer.WebKey)
+	save("api.key", f.issuer.APIKey)
 	body, _ := json.Marshal(map[string]string{
 		"public_url": f.site.URL, "listen": listen, "tls_certificate": settings + "/site.crt", "tls_key": settings + "/site.key",
 		"issuer": f.issuer.Space("personal"), "issuer_ca": issuerCA, "client_id": issuertest.WebApp,
-		"client_secret_file": write("client.secret", issuertest.WebSecret), "api_secret_file": write("api.secret", issuertest.Secret),
+		"client_key_file": settings + "/client.key", "api_key_file": settings + "/api.key",
 		"instance": "rehearsal", "data_directory": live, "assets": "/usr/local/share/goreeshield/page"})
 	write("web.json", string(body))
 	run("chown", "-R", "goreeshield:goreeshield", settings)
@@ -142,6 +151,23 @@ func TestServiceRehearsal(t *testing.T) {
 	alex.api(401, "GET", "choices", "") // a restart signs everybody out
 	f.signedIn("alex").allowed(metrics, remote)
 	done("backed up while running; upgraded; choices kept")
+
+	// Replace both keys as the guide says: register old and new, move the
+	// service over, then remove the old ones.
+	app, api := issuertest.NewKey(t), issuertest.NewKey(t)
+	save("client-next.key", app)
+	save("api-next.key", api)
+	run("chown", "goreeshield:goreeshield", settings+"/client-next.key", settings+"/api-next.key")
+	f.issuer.Register(t, issuertest.WebApp, f.issuer.WebKey, app)
+	f.issuer.Register(t, "shield-api", f.issuer.APIKey, api)
+	run("mv", settings+"/client-next.key", settings+"/client.key")
+	run("mv", settings+"/api-next.key", settings+"/api.key")
+	run("systemctl", "restart", service)
+	start()
+	f.issuer.Register(t, issuertest.WebApp, app)
+	f.issuer.Register(t, "shield-api", api)
+	f.signedIn("alex").allowed(metrics, remote)
+	done("both keys replaced; the old ones no longer work")
 
 	// Copy the whole disk, then let Alex withdraw something.
 	stop()
@@ -212,7 +238,7 @@ func TestServiceRehearsal(t *testing.T) {
 	start()
 	everythingOff()
 	log := run("journalctl", "-u", service, "-o", "cat", "--no-pager")
-	for _, private := range []string{issuertest.WebSecret, issuertest.Secret, "eyJ", "alex", issuertest.People["alex"]} {
+	for _, private := range []string{"PRIVATE", "client_assertion", "eyJ", "alex", issuertest.People["alex"]} {
 		if strings.Contains(log, private) {
 			t.Fatal("the system log holds something private")
 		}

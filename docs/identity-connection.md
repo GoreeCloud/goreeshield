@@ -25,6 +25,8 @@ Only a signed-in person using a listed app is accepted. Service accounts are ref
 
 If Identity cannot be reached, the call is refused as unavailable. An earlier answer is never reused, so **a person cannot withdraw a choice while Identity is down**. An application that enforces a choice must therefore stop optional processing when it cannot confirm the choice.
 
+GoreeShield proves who it is to Identity with a [private key](signed-in-privacy-center.md#keys), never a shared secret.
+
 ## Keeping people apart
 
 Choices are stored per instance, Identity Space and person. The Space name is computed from the issuer address, so an operator cannot give two Spaces the same name by mistake. The same account name in two Spaces is two different people.
@@ -45,7 +47,6 @@ The checks come from Identity's [shared Go module](https://github.com/GoreeCloud
 
 ## Still needed before real use
 
-- Signed client assertions instead of a shared secret for GoreeShield's own credential.
 - Encrypted storage. The [web service](signed-in-privacy-center.md) has request limits, and tested backup and restore.
 - Enforcement by the application that owns the data.
 - Real app registration and a deployed issuer, each with its own approval.

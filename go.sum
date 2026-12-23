@@ -1,5 +1,5 @@
-github.com/GoreeCloud/identity/integrations/oidc/accesstoken v0.0.0-20261222181511-9298b2be07c1 h1:b6P5cSky4W07BBUqhPLwNwNM3pznhrioxyKTrSdODT8=
-github.com/GoreeCloud/identity/integrations/oidc/accesstoken v0.0.0-20261222181511-9298b2be07c1/go.mod h1:K3KtM4nwBlnQdptffgTFzCqKE85DNXLBeg6duT6/DFM=
+github.com/GoreeCloud/identity/integrations/oidc/accesstoken v0.0.0-20261223174610-5d1e9d76b218 h1:VLalEdI6gUqdgkdpy7pln2O6Loz76ARUJZConsooVyk=
+github.com/GoreeCloud/identity/integrations/oidc/accesstoken v0.0.0-20261223174610-5d1e9d76b218/go.mod h1:K3KtM4nwBlnQdptffgTFzCqKE85DNXLBeg6duT6/DFM=
 github.com/coreos/go-oidc/v3 v3.22.0 h1:y8M77qLxyngarwgF2GyM8BNksxlcvofh5o/47cZNA+s=
 github.com/coreos/go-oidc/v3 v3.22.0/go.mod h1:hXahH/nlbP1Mi2E5FvVsIQVa6ZM2UlLSDizduhbtoDw=
 github.com/go-jose/go-jose/v4 v4.1.9 h1:pKfeQkig1NmgK4hJrZYXLEYURXfoJB61Larw0uIW4gY=

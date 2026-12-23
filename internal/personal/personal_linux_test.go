@@ -40,7 +40,7 @@ func setup(t *testing.T) (*fixture, *Service) {
 
 func (f *fixture) service(space, instance string) *Service {
 	f.t.Helper()
-	c, err := identity.Connect(f.t.Context(), identity.Config{Issuer: f.Space(space), Secret: issuertest.Secret,
+	c, err := identity.Connect(f.t.Context(), identity.Config{Issuer: f.Space(space), Key: f.APIKey,
 		Clients: []string{issuertest.App}, Instance: instance, RootCAs: f.Roots()})
 	if err != nil {
 		f.t.Fatal(err)
@@ -294,12 +294,12 @@ func TestCanceledCallChangesNothing(t *testing.T) {
 
 func TestConfigurationFailsAtStartup(t *testing.T) {
 	f, _ := setup(t)
-	good := identity.Config{Issuer: f.Space("personal"), Secret: issuertest.Secret, Clients: []string{issuertest.App}, Instance: "home", RootCAs: f.Roots()}
+	good := identity.Config{Issuer: f.Space("personal"), Key: f.APIKey, Clients: []string{issuertest.App}, Instance: "home", RootCAs: f.Roots()}
 	for name, change := range map[string]func(*identity.Config){
 		"no instance":     func(c *identity.Config) { c.Instance = "" },
 		"no clients":      func(c *identity.Config) { c.Clients = nil },
 		"empty client":    func(c *identity.Config) { c.Clients = []string{""} },
-		"no secret":       func(c *identity.Config) { c.Secret = "" },
+		"no key":          func(c *identity.Config) { c.Key = nil },
 		"plain HTTP":      func(c *identity.Config) { c.Issuer = strings.Replace(c.Issuer, "https", "http", 1) },
 		"trailing slash":  func(c *identity.Config) { c.Issuer += "/" },
 		"untrusted roots": func(c *identity.Config) { c.RootCAs = nil },
