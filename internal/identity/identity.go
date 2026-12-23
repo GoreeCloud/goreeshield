@@ -29,8 +29,8 @@ const (
 )
 
 // ConsentScope lets a listed service ask, for the person it is serving, whether
-// that person allowed one purpose. Proposed on December 23, 2026; it is not
-// registered until the founder approves it.
+// that person allowed one purpose. The founder approved this name on
+// December 23, 2026.
 const ConsentScope = "shield.consent.read"
 
 var ErrConfiguration = errors.New("invalid GoreeShield identity configuration")

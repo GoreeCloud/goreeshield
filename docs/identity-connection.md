@@ -1,8 +1,8 @@
 # Connection to GoreeCloud Identity
 
-**Internal document revision:** rev.1
+**Internal document revision:** rev.2
 
-**Last edited:** 2026-12-23T19:08:20+00:00
+**Last edited:** 2026-12-23T20:00:06+00:00
 
 GoreeShield can verify a person with GoreeCloud Identity and let them see and change only their own privacy choices. This is tested code, not a running service: no real issuer, app, credential or account is configured, and the registered purposes are still synthetic.
 
@@ -17,7 +17,7 @@ It follows Identity's [service access-token profile](https://github.com/GoreeClo
 | `shield.choices.write` | Allow or withdraw a purpose |
 | `shield.consent.read` | Let a listed service ask about one purpose, for the person it is serving |
 
-The founder approved the first two names on December 22, 2026. The third is proposed and not registered. Each permission is checked by itself: read never allows a change, and write never allows a view.
+The founder approved the first two names on December 22, 2026, and the third on December 23. Each permission is checked by itself: read never allows a change, and write never allows a view.
 
 Only a signed-in person using a listed app is accepted. Service accounts are refused, because a privacy choice belongs to a person.
 
