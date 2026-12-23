@@ -86,7 +86,7 @@ test('explains a choice before recording it, then withdraws in one step', async 
 test('withdraws everything and keeps a history that restores nothing', async ({center: page}) => {
   await allow(page, METRICS);
   await allow(page, REMOTE);
-  await expect(page.getByText('2 of 2 allowed')).toBeVisible();
+  await expect(page.getByText('2 of 3 allowed')).toBeVisible();
   await page.getByRole('button', {name: 'Withdraw all'}).click();
   await expect(page.getByText('Everything optional is off')).toBeVisible();
 
@@ -113,7 +113,7 @@ test('refuses a review that another tab made out of date', async ({page, context
 
   await dialog.getByRole('button', {name: 'Allow'}).click();
   await expect(page.getByRole('alert')).toContainText('Nothing was recorded');
-  await expect(page.getByText('1 of 2 allowed')).toBeVisible();
+  await expect(page.getByText('1 of 3 allowed')).toBeVisible();
   await expect(purpose(page, METRICS).getByText('Off', {exact: true})).toBeVisible();
 });
 
@@ -140,7 +140,7 @@ test('works from the keyboard', async ({center: page}) => {
   await page.keyboard.press('Space');
   await dialog.getByRole('button', {name: 'Allow'}).focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByText('1 of 2 allowed')).toBeVisible();
+  await expect(page.getByText('1 of 3 allowed')).toBeVisible();
 });
 
 for (const colorScheme of ['light', 'dark']) {

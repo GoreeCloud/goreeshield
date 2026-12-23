@@ -53,7 +53,7 @@ test('each person signs in to their own choices', async ({page, site}) => {
   await expect(page.getByText('Everything optional is off')).toBeVisible();
   await allow(page, METRICS);
   await page.reload();
-  await expect(page.getByText('1 of 2 allowed')).toBeVisible();
+  await expect(page.getByText('1 of 3 allowed')).toBeVisible();
 
   await page.getByRole('button', {name: 'Sign out'}).click();
   await expect(page.getByText('You are signed out of GoreeShield.')).toBeVisible();

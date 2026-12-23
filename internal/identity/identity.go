@@ -13,6 +13,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/GoreeCloud/identity/integrations/oidc/accesstoken"
@@ -27,6 +28,11 @@ const (
 	WriteScope = "shield.choices.write"
 )
 
+// ConsentScope lets a listed service ask, for the person it is serving, whether
+// that person allowed one purpose. The founder approved this name on
+// December 23, 2026.
+const ConsentScope = "shield.consent.read"
+
 var ErrConfiguration = errors.New("invalid GoreeShield identity configuration")
 
 // Config comes from the operator. Nothing in it may be derived from a request.
@@ -35,6 +41,7 @@ type Config struct {
 	Key      *accesstoken.ClientKey // Proves to Identity that this is shield-api.
 	Clients  []string               // Apps allowed to call on behalf of a signed-in person.
 	Instance string                 // This GoreeShield deployment.
+	Services map[string][]string    // Optional. Services that may ask about a purpose, and which purposes.
 	RootCAs  *x509.CertPool         // Nil uses the system roots.
 }
 
@@ -46,12 +53,14 @@ type liveVerifier interface {
 type Connection struct {
 	live             liveVerifier
 	issuer, instance string
+	services         map[string][]string
 	now              func() time.Time
 }
 
-// Connect reads the issuer's metadata. Every client is registered as a person's
-// app, so the verifier refuses service accounts: a privacy choice belongs to
-// a person, not to a program acting for itself.
+// Connect reads the issuer's metadata. No client is registered as a program
+// acting for itself, so the verifier refuses service accounts: a privacy choice
+// belongs to a person. A service may only ask for a person, with a token that
+// Identity exchanged for that person's own.
 func Connect(ctx context.Context, c Config) (*Connection, error) {
 	if c.Key == nil || c.Instance == "" || len(c.Clients) == 0 {
 		return nil, ErrConfiguration
@@ -60,6 +69,12 @@ func Connect(ctx context.Context, c Config) (*Connection, error) {
 	for _, id := range c.Clients {
 		callers[id] = accesstoken.Person
 	}
+	for id, purposes := range c.Services {
+		if _, taken := callers[id]; taken || !strings.HasSuffix(id, "-api") || id == Audience || len(purposes) == 0 {
+			return nil, ErrConfiguration
+		}
+		callers[id] = accesstoken.Intermediary
+	}
 	live, err := accesstoken.Connect(ctx, accesstoken.Config{Issuer: c.Issuer, Audience: Audience, Key: c.Key, Callers: callers, RootCAs: c.RootCAs})
 	if errors.Is(err, accesstoken.ErrConfiguration) {
 		return nil, ErrConfiguration
@@ -67,8 +82,11 @@ func Connect(ctx context.Context, c Config) (*Connection, error) {
 	if err != nil {
 		return nil, authz.ErrUnavailable
 	}
-	return &Connection{live: live, issuer: c.Issuer, instance: c.Instance, now: time.Now}, nil
+	return &Connection{live: live, issuer: c.Issuer, instance: c.Instance, services: c.Services, now: time.Now}, nil
 }
+
+// Services returns the services that may ask, and the purposes each may name.
+func (c *Connection) Services() map[string][]string { return c.services }
 
 // Instance is the deployment that this connection's claims are bound to.
 func (c *Connection) Instance() string { return c.instance }
@@ -83,7 +101,7 @@ func Tenant(issuer string) string {
 // Guard returns a check that is good for exactly one scope. A guard for reading
 // never vouches for writing, even when the token would allow both.
 func (c *Connection) Guard(scope string) (authz.Guard, error) {
-	if c == nil || c.live == nil || (scope != ReadScope && scope != WriteScope) {
+	if c == nil || c.live == nil || (scope != ReadScope && scope != WriteScope && scope != ConsentScope) {
 		return authz.Guard{}, ErrConfiguration
 	}
 	return authz.Guard{Verifier: scoped{c, scope}, ExpectedIssuer: c.issuer, ExpectedAudience: Audience, Now: c.now}, nil
@@ -104,8 +122,17 @@ func (s scoped) Verify(ctx context.Context, token string) (authz.Claims, error) 
 	if err != nil || p.Issuer != s.issuer || p.CallerType != accesstoken.Person || !slices.Contains(p.Scopes, s.scope) {
 		return authz.Claims{}, authz.ErrDenied
 	}
+	// A service asks about one purpose and nothing else. It can never read or
+	// change choices, and a person's app never asks in a service's place.
+	service := ""
+	if p.Intermediary {
+		service = p.ClientID
+	}
+	if p.Intermediary != (s.scope == ConsentScope) || p.Intermediary && len(p.Scopes) != 1 {
+		return authz.Claims{}, authz.ErrDenied
+	}
 	return authz.Claims{
-		Instance: s.instance, Issuer: p.Issuer, Audience: Audience,
+		Service: service, Instance: s.instance, Issuer: p.Issuer, Audience: Audience,
 		Subject: p.Subject, Tenant: Tenant(p.Issuer), Scopes: []string{s.scope},
 		// The verifier has already checked the token's start time. These claims
 		// hold from the moment Identity confirmed the token was live.

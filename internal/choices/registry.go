@@ -33,6 +33,15 @@ var declaredPurposes = []Purpose{
 		Retention:     "No content generated or retained by this prototype",
 		NoticeVersion: "1",
 	},
+	{
+		ID:            "demo-app-sync",
+		Name:          "Demonstration app settings sync",
+		Notice:        "Allow synthetic app settings to be kept on the test server and copied between your approved test devices. Turning this off stops the copying. What the test server already holds stays there until it is deleted.",
+		Data:          "Synthetic app settings only",
+		Recipient:     "Your approved test devices and the test server; no external recipient",
+		Retention:     "Until the test server is deleted",
+		NoticeVersion: "1",
+	},
 }
 
 func Registry() []Purpose { return slices.Clone(declaredPurposes) }

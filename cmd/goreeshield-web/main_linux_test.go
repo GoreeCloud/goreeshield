@@ -192,6 +192,16 @@ func TestIncompleteOrUnsafeSettingsStopTheService(t *testing.T) {
 	s := maps.Clone(f.settings)
 	s["client_key_file"] = link
 	expect("linked key", f.config(s), "cannot open")
+	services := func(value string) string {
+		raw, err := os.ReadFile(f.config(f.settings))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f.write("services.json", strings.TrimSuffix(strings.TrimSpace(string(raw)), "}")+`,"services":`+value+"}", 0o600)
+	}
+	expect("unknown purpose for a service", services(`{"opensync-api":["private-name"]}`), "configuration")
+	expect("service without a purpose", services(`{"opensync-api":[]}`), "configuration")
+	expect("one purpose, not a list", services(`{"opensync-api":"demo-app-sync"}`), "invalid")
 	expect("repeated setting", f.write("twice.json", `{"instance":"a","Instance":"b"}`, 0o600), "repeated")
 	if err := run(t.Context(), nil, io.Discard); err == nil {
 		t.Error("started without settings")

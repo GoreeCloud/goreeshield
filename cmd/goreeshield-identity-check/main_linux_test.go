@@ -50,7 +50,8 @@ func TestConversation(t *testing.T) {
 	if err := issuer.APIKey.Save(keyFile); err != nil {
 		t.Fatal(err)
 	}
-	ask(config{Issuer: issuer.Space("test"), Key: keyFile, CAFile: cert, Instance: "test-home", Directory: root, Clients: []string{issuertest.App}})
+	ask(config{Issuer: issuer.Space("test"), Key: keyFile, CAFile: cert, Instance: "test-home", Directory: root, Clients: []string{issuertest.App},
+		Services: map[string][]string{"opensync-api": {"demo-app-sync"}}})
 	if seen.String() != "{\"ready\":true}\n" {
 		t.Fatal("unexpected ready message", seen.String())
 	}
@@ -64,6 +65,13 @@ func TestConversation(t *testing.T) {
 	}
 	if r := ask(call{Do: "view", Token: "bad"}); r.OK || r.Refused != "denied" {
 		t.Fatal("bad token", r)
+	}
+	service := issuer.Token(t, "test", "11111111-aaaa-4aaa-8aaa-111111111111", "", issuertest.Claims{"client_id": "opensync-api", "azp": "opensync-api", "scope": identity.ConsentScope})
+	if r := ask(call{Do: "consented", Token: service, Purpose: "demo-app-sync"}); !r.OK || r.Allowed == nil || *r.Allowed {
+		t.Fatal("consented", r)
+	}
+	if r := ask(call{Do: "consented", Token: service, Purpose: metrics}); r.OK || r.Refused != "invalid" {
+		t.Fatal("another purpose", r)
 	}
 	if r := ask(call{Do: "withdraw-all", Token: token}); !r.OK || len(r.View.Allowed) != 0 {
 		t.Fatal("withdraw", r)
