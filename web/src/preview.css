@@ -3,8 +3,7 @@ body { margin: 0; }
 .shell { min-block-size: 100vh; }
 .shell > header { background: var(--gc-surface); }
 .identity { display: flex; align-items: center; gap: var(--gc-space-2); font-size: var(--gc-type-heading); }
-.identity .icon { color: var(--gc-brand); display: inline-flex; }
-.icon svg { inline-size: var(--gc-icon-lg); block-size: var(--gc-icon-lg); }
+.identity img { flex: none; }
 
 .account { display: flex; align-items: center; gap: var(--gc-space-3); min-inline-size: 0; }
 .account-name { overflow: hidden; max-inline-size: 16ch; color: var(--gc-text-soft); text-overflow: ellipsis; white-space: nowrap; }
@@ -49,8 +48,12 @@ h1, h2, h3 { margin: 0; }
 .sr-only { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 @media (max-width: 600px) {
+  .identity img { inline-size: 28px; block-size: 28px; }
   .shell > header nav { order: 3; inline-size: 100%; }
-  .account-name { max-inline-size: 10ch; }
+  /* The name takes only the room that is left, so Sign out stays beside the logo in any font. */
+  .account { flex: 1 1 0; justify-content: flex-end; min-inline-size: min-content; }
+  .account .gc-button { flex: none; }
+  .account-name { flex: 1 1 0; inline-size: 0; max-inline-size: 16ch; text-align: end; }
   .content { padding-block-start: var(--gc-space-5); }
   .purposes .gc-button, .actions .gc-button { inline-size: 100%; }
   .gc-details-list dt { padding-block-end: 0; }
