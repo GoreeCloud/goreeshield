@@ -47,7 +47,7 @@ async function allow(page, name) {
 
 test('each person signs in to their own choices', async ({page, site}) => {
   await page.goto(site.url);
-  await expect(page.getByRole('heading', {name: 'Privacy Center'})).toBeVisible();
+  await expect(page.getByRole('heading', {name: 'You decide what others see'})).toBeVisible();
   await expect(page.getByText('Optional purposes')).toHaveCount(0);
   await signIn(page, 'alex');
   await expect(page.getByText('Everything optional is off')).toBeVisible();
@@ -78,7 +78,8 @@ test('the page never holds a token and its scripts cannot read the cookie', asyn
   await allow(page, METRICS);
   expect(await page.evaluate(() => [document.cookie, localStorage.length, sessionStorage.length])).toEqual(['', 0, 0]);
   expect(bodies.length).toBeGreaterThan(3);
-  expect(bodies.join('')).not.toMatch(/eyJ|refresh/);
+  // A signed token starts a value with eyJ or has dots. A random page token can hold those letters by chance.
+  expect(bodies.join('')).not.toMatch(/"eyJ|eyJ[\w-]*\.[\w-]+|refresh/);
   const cookies = (await context.cookies()).filter(c => c.name.startsWith('__Host-'));
   expect(cookies).toHaveLength(1);
   expect(cookies[0]).toMatchObject({httpOnly: true, secure: true, sameSite: 'Lax', path: '/'});
@@ -134,6 +135,56 @@ test('a long account name stays on one line beside Sign out', async ({page, site
   }
 });
 
+test('the sign-in page works in every state and size', async ({page, site}) => {
+  const outside = [];
+  page.on('request', request => {if (!request.url().startsWith(site.url)) outside.push(request.url());});
+  const button = page.getByRole('button', {name: 'Sign in with Identity'});
+  const fits = async () => {
+    const box = await button.boundingBox();
+    const {scroll, width} = await page.evaluate(() => ({scroll: document.documentElement.scrollWidth, width: document.documentElement.clientWidth}));
+    expect(scroll).toBeLessThanOrEqual(width);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    // Nothing, the artwork included, lies over the button or the words.
+    expect(await page.evaluate(() => [...document.querySelectorAll('.welcome__text > *, .welcome__more > *')].filter(node => {
+      node.scrollIntoView({block: 'center'});
+      const {left, top, height} = node.getBoundingClientRect();
+      const hit = document.elementFromPoint(left + 2, top + height / 2);
+      return !(node.contains(hit) || hit?.contains(node)) || hit.closest('svg');
+    }).map(node => node.className))).toEqual([]);
+  };
+  await page.goto(site.url);
+  for (const [width, height] of [[1920, 1080], [1280, 800], [1000, 640], [844, 390], [820, 1180], [412, 840], [320, 568]]) {
+    await page.setViewportSize({width, height});
+    await expect(button).toBeEnabled();
+    await fits();
+    await expect(page.locator('.scene:visible')).toHaveCount(1);
+  }
+  await page.goto(site.url + '/callback?state=x&code=y');
+  await expect(page.getByRole('alert')).toContainText('Sign-in did not finish');
+  await fits();
+
+  // The keyboard reaches the main button first.
+  await page.getByRole('heading', {level: 1}).focus();
+  await page.keyboard.press('Tab');
+  await expect(button).toBeFocused();
+  expect(outside).toEqual([]);
+});
+
+test('says when the service does not answer and lets the person try again', async ({page, site}) => {
+  let down = true;
+  await page.route('**/api/v1/session', route => down ? route.abort() : route.continue());
+  await page.goto(site.url);
+  await expect(page.getByRole('alert')).toContainText('not responding');
+  await expect(page.getByRole('button', {name: 'Sign in with Identity'})).toHaveCount(0);
+  const {violations} = await new AxeBuilder({page}).analyze();
+  expect(violations.map(v => v.id)).toEqual([]);
+  down = false;
+  await page.getByRole('button', {name: 'Try again'}).click();
+  await expect(page.getByRole('button', {name: 'Sign in with Identity'})).toBeEnabled();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
 test('says when sign-in did not finish or the service stopped', async ({page, site}) => {
   await page.goto(site.url + '/callback?state=x&code=y');
   await expect(page.getByRole('alert')).toContainText('Sign-in did not finish');
@@ -158,6 +209,10 @@ for (const colorScheme of ['light', 'dark']) {
     await page.goto(site.url);
     await expect(page.getByRole('button', {name: 'Sign in with Identity'})).toBeEnabled();
     await check('signed-out');
+    await page.getByRole('link', {name: 'About'}).click();
+    await expect(page.getByRole('link', {name: 'Choices'})).toHaveCount(0);
+    await check('signed-out-about');
+    await page.getByRole('link', {name: 'Sign in'}).click();
     await signIn(page, 'alex');
     await allow(page, METRICS);
     await check('signed-in');

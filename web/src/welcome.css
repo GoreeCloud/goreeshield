@@ -1,0 +1,61 @@
+/* The sign-in page. Controls and type come from GoreeCloud UI; the scene uses the app icon's colors. */
+.welcome, .opening { --page: #F6FAF6; --beam: #CBEBD2; --body: #0E2A22; --frame: #1C4A37; background: var(--page); }
+@media (prefers-color-scheme: dark) {
+  .welcome, .opening { --page: #0C1511; --beam: #1C4A37; --body: #06100C; --frame: #FFFDF6; }
+}
+.opening { display: grid; place-content: center; justify-items: center; gap: var(--gc-space-4); min-block-size: 100dvh; color: var(--gc-text-soft); }
+.opening p { margin: 0; }
+
+.welcome { position: relative; isolation: isolate; display: grid; align-items: center; min-block-size: 100dvh; overflow: clip; }
+.scene { position: absolute; z-index: -1; overflow: visible; }
+.scene--wide { inset-block-start: 50%; right: 0; block-size: min(100dvh, 64vw); aspect-ratio: 17 / 9; translate: 0 -50%; }
+.scene--tall { display: none; }
+.beam { fill: var(--beam); }
+.shade { fill: var(--page); }
+.gap { fill: var(--page); stroke: var(--page); stroke-width: 3.4; stroke-linejoin: round; }
+.far, .near { stroke-width: 1.4; stroke-linejoin: round; }
+.far { fill: #43B874; stroke: #43B874; }
+.near { fill: #6FDC98; stroke: #6FDC98; }
+.body { fill: var(--body); }
+.frame { fill: var(--frame); }
+.ring { fill: #E8F3EA; }
+.glass { fill: #0B1614; }
+.iris { fill: #2B6F73; }
+.sky { fill: #BFE3E0; }
+.gold { fill: #FFC857; }
+.umber { fill: #7A4B00; }
+.coral { fill: #F27E5D; }
+.lines { fill: none; stroke: #FFF6EE; stroke-width: 9; stroke-linecap: round; }
+
+.welcome__text { box-sizing: border-box; inline-size: min(27rem, 100%); margin-inline-start: clamp(48px, 6.5vw, 128px); padding-block: var(--gc-space-8); }
+.welcome .welcome__name { display: flex; align-items: center; flex-wrap: wrap; gap: var(--gc-space-3); margin: 0 0 var(--gc-space-8); font-size: 1.375rem; }
+.welcome h1 { font-size: clamp(2.6rem, 4vw, 3.6rem); line-height: 1.06; letter-spacing: -.03em; margin-block-end: var(--gc-space-4); text-wrap: balance; }
+.welcome .welcome__lead { margin-block: 0 var(--gc-space-6); color: var(--gc-text-soft); font-size: 1.0625rem; }
+.welcome .welcome__status { margin-block: 0 var(--gc-space-5); font-weight: 650; }
+.welcome .gc-alert { margin-block: 0 var(--gc-space-5); }
+.welcome .gc-support { max-inline-size: 25rem; margin-block: var(--gc-space-4) 0; }
+.welcome__more { display: flex; flex-wrap: wrap; column-gap: var(--gc-space-6); margin-block-start: var(--gc-space-2); }
+.welcome .text-link { display: inline-flex; align-items: center; min-block-size: var(--gc-touch-min); padding: 0; border: 0; background: none; color: var(--gc-brand); font-family: inherit; font-size: 1rem; font-weight: 650; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+.welcome .text-link:hover { text-decoration-thickness: 2px; }
+.welcome .text-link:focus-visible { outline: 3px solid var(--gc-focus-ring); outline-offset: 2px; border-radius: var(--gc-space-1); }
+.welcome .text-link:disabled { opacity: var(--gc-opacity-disabled); cursor: default; }
+
+@media (min-width: 1600px) {
+  .welcome__text { inline-size: 34rem; }
+  .welcome h1 { font-size: 4.5rem; }
+  .welcome .welcome__lead { font-size: 1.25rem; }
+}
+@media (max-width: 1040px) { .welcome__text { inline-size: min(25rem, 100%); } }
+@media (max-width: 640px), (max-width: 1040px) and (orientation: portrait) {
+  .welcome { align-items: start; align-content: start; }
+  .scene--wide { display: none; }
+  .scene--tall { display: block; position: relative; justify-self: center; block-size: clamp(190px, 36svh, 420px); aspect-ratio: 390 / 330; max-inline-size: none; }
+  .welcome__text { inline-size: min(30rem, 100%); margin-inline: auto; padding: var(--gc-space-1) var(--gc-space-6) var(--gc-space-6); }
+  .welcome .welcome__name { gap: var(--gc-space-2); margin-block-end: var(--gc-space-4); font-size: 1.1875rem; }
+  .welcome .welcome__name img { inline-size: 40px; block-size: 40px; }
+  .welcome h1 { margin-block-end: var(--gc-space-3); font-size: clamp(2rem, 9vw, 2.75rem); }
+  .welcome .welcome__lead { margin-block-end: var(--gc-space-5); }
+  .welcome__text > .gc-button { inline-size: 100%; }
+}
+/* System colors keep the words readable, so the light behind them goes away. */
+@media (forced-colors: active) { .beam, .shade, .gap { display: none; } }

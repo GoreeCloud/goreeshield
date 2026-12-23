@@ -3,11 +3,14 @@ import {createRoot} from 'react-dom/client';
 import '@goreecloud/ui/tokens.css';
 import '@goreecloud/ui/components.css';
 import './preview.css';
+import './welcome.css';
 import appIcon from './icon.svg';
+import {Opening, Welcome} from './welcome.jsx';
 import {BUSY, CHANGED, REFUSED, SIGNED_OUT, explain, readChoices, readSession, recordChoice, signIn, signOut, withdrawAll} from './api.js';
 
 const OUT_OF_DATE = 'This page was out of date, so nothing was changed. Check whose choices these are.';
 const VIEWS = [['choices', 'Choices'], ['activity', 'Activity'], ['about', 'About']];
+const SIGNED_OUT_VIEWS = [['choices', 'Sign in'], ['about', 'About']];
 const SIGN_IN_FAILED = '#sign-in-failed';
 const viewFromHash = () => VIEWS.find(([id]) => '#' + id === window.location.hash)?.[0] ?? 'choices';
 const stateLabel = allowed => (allowed ? 'Allowed' : 'Off');
@@ -110,22 +113,12 @@ function About({preview}) {
   </>;
 }
 
-function SignIn({session, busy, onSignIn}) {
-  return <div className="signin">
-    <p className="gc-readable">Sign in to see and change your own privacy choices.</p>
-    <div className="actions">
-      <button type="button" className="gc-button gc-button--lg" disabled={busy || !session} onClick={() => onSignIn(false)}>Sign in with Identity</button>
-      <button type="button" className="gc-button gc-button--outline gc-button--lg" disabled={busy || !session} onClick={() => onSignIn(true)}>Use another account</button>
-    </div>
-    {session?.identity_sign_out && <p className="gc-support">On a shared device, also <a href={session.identity_sign_out}>sign out of GoreeCloud Identity</a>.</p>}
-  </div>;
-}
-
 function App() {
   const [session, setSession] = useState(null);
   const [snapshot, setSnapshot] = useState(null);
   const [impact, setImpact] = useState(null);
   const [busy, setBusy] = useState(true);
+  const [opened, setOpened] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [view, setView] = useState(viewFromHash);
@@ -165,7 +158,7 @@ function App() {
 
   useEffect(() => {
     if (failedSignIn) window.history.replaceState(null, '', '/');
-    refresh().then(() => {if (failedSignIn) setError(current => current || 'Sign-in did not finish. Try again.');});
+    refresh().then(() => {setOpened(true); if (failedSignIn) setError(current => current || 'Sign-in did not finish. Try again.');});
   }, [refresh, failedSignIn]);
   useEffect(() => {
     const follow = () => setView(viewFromHash());
@@ -215,12 +208,14 @@ function App() {
 
   const preview = session?.mode === 'preview';
   const signedOut = session?.mode === 'signed-out';
-  const title = signedOut && view !== 'about' ? 'Privacy Center' : VIEWS.find(([id]) => id === view)[1];
+  const title = VIEWS.find(([id]) => id === view)[1];
+  if (!opened && !session) return <Opening/>;
+  if (view !== 'about' && (signedOut || !session)) return <Welcome session={session} busy={busy} message={message} error={error} onSignIn={startSignIn} onRetry={refresh}/>;
   return <div className="gc-content-first shell">
     <a className="gc-link-skip" href="#main" onClick={event => {event.preventDefault(); document.getElementById('main').focus();}}>Skip to content</a>
     <header className="gc-content-toolbar">
       <div className="identity"><img src={appIcon} alt="" width="36" height="36"/><strong>GoreeShield</strong></div>
-      <nav aria-label="Privacy Center">{VIEWS.map(([id, label]) => <a key={id} href={'#' + id} aria-current={view === id ? 'page' : undefined}>{label}</a>)}</nav>
+      <nav aria-label="Privacy Center">{(signedOut || !session ? SIGNED_OUT_VIEWS : VIEWS).map(([id, label]) => <a key={id} href={'#' + id} aria-current={view === id ? 'page' : undefined}>{label}</a>)}</nav>
       {session?.mode === 'signed-in'
         ? <div className="account">
           {session.account && <span className="account-name" title={session.account}><span className="sr-only">Signed in as </span>{session.account}</span>}
@@ -229,12 +224,11 @@ function App() {
         : <span className="gc-badge">{preview ? 'Preview · made-up data' : 'Development'}</span>}
     </header>
     <main id="main" className="gc-container content" tabIndex="-1">
-      <div className="row"><h1 className="gc-title" id="view-title" tabIndex="-1">{title}</h1>{view !== 'about' && !signedOut && <button type="button" className="gc-button gc-button--quiet" onClick={refresh} disabled={busy}>Refresh</button>}</div>
+      <div className="row"><h1 className="gc-title" id="view-title" tabIndex="-1">{title}</h1>{view !== 'about' && <button type="button" className="gc-button gc-button--quiet" onClick={refresh} disabled={busy}>Refresh</button>}</div>
       <p role="status" className="status">{busy ? 'Checking…' : message}</p>
       {error && <p role="alert" className="gc-alert" data-kind="negative">{error}</p>}
       {view === 'about' && <About preview={preview}/>}
-      {view !== 'about' && signedOut && <SignIn session={session} busy={busy} onSignIn={startSignIn}/>}
-      {view !== 'about' && !signedOut && !snapshot && !busy && <p className="empty">No permission is assumed while the service is unavailable.</p>}
+      {view !== 'about' && !snapshot && !busy && <p className="empty">No permission is assumed while the service is unavailable.</p>}
       {view === 'choices' && snapshot && <Choices snapshot={snapshot} busy={busy} onReview={review} onWithdraw={withdraw} onWithdrawAll={everythingOff}/>}
       {view === 'activity' && snapshot && <Activity snapshot={snapshot} preview={preview}/>}
     </main>

@@ -7,7 +7,8 @@ them. It is not deployed, and it has only been used with synthetic accounts.
 
 ## How sign-in works
 
-1. The page offers **Sign in with Identity** and **Use another account**.
+1. GoreeShield's own page offers **Sign in with Identity** and, below it, **Use
+   another account**. It never asks for a password.
 2. The server starts an authorization code request with PKCE, `state` and
    `nonce`, tied to this browser by a short-lived cookie. It asks for `openid`,
    `shield.choices.read` and `shield.choices.write`. It does not ask for the
@@ -19,6 +20,19 @@ them. It is not deployed, and it has only been used with synthetic accounts.
 
 "Use another account" makes Identity ask again, and the server refuses an older
 sign-in.
+
+## The sign-in page
+
+A lens lights the page and the shield blocks it. The words stand in the shield's
+shadow, beside a photo, a message and a place that it hides. The light comes from
+the right on a wide window and from above on a phone. The artwork is original,
+uses the shapes and colors of the approved app icon, and is part of the page
+(`web/src/welcome.jsx`), so nothing extra loads and nothing comes from another
+site.
+
+The same page covers a first visit, a sign-in that did not finish, signing out
+and a service that does not answer. Someone who is already signed in goes
+straight to their choices.
 
 ## What the browser gets
 
@@ -152,7 +166,6 @@ the demo as a real service.
 ## Before real use
 
 - Rehearse backup and restore on the real server.
-- A sign-in page with GoreeShield's own artwork. The current one is plain.
 - The founder's approval of a deployment. The app icon was approved on December 23, 2026.
 
 One server process keeps all sessions, so running two copies is not supported.
