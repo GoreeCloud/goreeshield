@@ -1,8 +1,8 @@
 # Signed-in Privacy Center
 
-**Internal document revision:** rev.1
+**Internal document revision:** rev.2
 
-**Last edited:** 2026-12-23T19:08:20+00:00
+**Last edited:** 2026-12-23T21:53:18+00:00
 
 Status: development. `goreeshield-web` puts the Privacy Center behind
 GoreeCloud Identity sign-in, so each person sees and changes only their own
@@ -72,7 +72,7 @@ any setting is unknown, repeated or unsafe. Run it with `goreeshield-web --confi
 | Setting | Meaning |
 | --- | --- |
 | `public_url` | Exact HTTPS address people open, with no trailing slash |
-| `listen` | One IP address and port; never every address |
+| `listen` | One IP address and port, or a plain name that leads to exactly one address; never every address |
 | `tls_certificate`, `tls_key` | TLS is always on; the key must be private to this account |
 | `issuer` | Exact issuer of one Identity Space |
 | `issuer_ca` | Optional certificate authority for Identity |
@@ -107,7 +107,11 @@ everyone out. If Identity no longer accepts a key, choices show as unavailable.
 
 Leave the key files out of ordinary backups. If they are lost, make new ones.
 
-## Running it as a service
+## Running it on a server
+
+The [server package](../deploy/README.md) runs it in a container beside Identity
+and a web server, and is the way meant for GoreeCloud. The rest of this section is
+for a machine without containers.
 
 [`goreeshield-web.service`](../packaging/systemd/goreeshield-web.service) runs it
 under its own `goreeshield` account with no other rights. It expects:

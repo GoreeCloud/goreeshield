@@ -2,6 +2,7 @@ name: Service rehearsal
 
 # Installs the signed-in Privacy Center on a disposable machine with made-up
 # people: install, back up, upgrade, lose data, restore, roll back, remove.
+# Once as a system service, and once as the server package in deploy/.
 
 on:
   pull_request:
@@ -20,6 +21,35 @@ env:
   PREVIOUS: f3fda46fced56fd6732b81d6bc7d2e1849139663
 
 jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version: "1.27.5"
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Build the page, the program and the made-up Identity
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          set -euo pipefail
+          npm --prefix web ci --ignore-scripts --no-fund
+          npm --prefix web run build
+          go build -trimpath -o "$RUNNER_TEMP/goreeshield-web" ./cmd/goreeshield-web
+          go build -trimpath -o "$RUNNER_TEMP/made-up-identity" ./internal/identity/issuertest/container
+      - name: Rehearse the package
+        run: |
+          python3 -B deploy/rehearse.py --restart-docker --program "$RUNNER_TEMP/goreeshield-web" \
+            --page web/dist --identity "$RUNNER_TEMP/made-up-identity"
+
   rehearse:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

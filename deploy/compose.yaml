@@ -1,0 +1,44 @@
+# goreeshield.py supplies every variable. No port is published.
+services:
+  web:
+    image: "${SHIELD_IMAGE:?}"
+    pull_policy: never
+    user: "${SHIELD_UID:?}:${SHIELD_GID:?}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options: {max-size: 5m, max-file: "3"}
+    environment:
+      GOMEMLIMIT: 192MiB
+    volumes:
+      - "${SHIELD_STATE:?}/config:/config:ro"
+      - "${SHIELD_STATE:?}/data:/data"
+      # Public certificate authorities, to check Identity's certificate.
+      - "${SHIELD_ROOTS:?}:/etc/ssl/certs/ca-certificates.crt:ro"
+    networks:
+      # The service listens only on the address that this name has here.
+      ingress: {aliases: ["${SHIELD_NAME:?}"]}
+      identity: {}
+    mem_limit: 256m
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD", "/goreeshield-web", "--config", "/config/web.json", "--check"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+      start_interval: 1s
+
+# Both are private, so the service cannot reach the internet.
+networks:
+  # The web server joins this one.
+  ingress:
+    name: "${SHIELD_NETWORK:?}"
+    external: true
+  # Leads to Identity through the web server, under Identity's own name.
+  identity:
+    name: "${SHIELD_IDENTITY:?}"
+    external: true

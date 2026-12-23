@@ -1,0 +1,42 @@
+# Written by goreeshield.py for one host name. Add it to the web server's Caddyfile.
+@HOST@ {
+	route {
+		header X-Robots-Tag "noindex, nofollow"
+		request_body {
+			max_size 100KB
+		}
+
+		# Services ask about a choice here. None is connected yet, so nobody may.
+		@service path /service/*
+		respond @service 404
+
+		reverse_proxy https://@NAME@:@PORT@ {
+			header_up Host {host}
+			transport http {
+				tls_server_name @HOST@
+				# This exact certificate, which only this machine's GoreeShield has.
+				tls_trust_pool inline {
+					trust_der @CERTIFICATE@
+				}
+			}
+		}
+	}
+
+	# Do not remove this part. Without it, the web server writes the whole address
+	# of each failed page into its log, including parts of a sign-in.
+	handle_errors {
+		header {
+			Content-Type "text/html; charset=utf-8"
+			Content-Security-Policy "default-src 'none'; style-src 'sha256-@STYLE_HASH@'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+			Referrer-Policy no-referrer
+			X-Content-Type-Options nosniff
+			Cache-Control no-store
+			Strict-Transport-Security max-age=31536000
+		}
+		@down expression {err.status_code} >= 500
+		respond @down <<HTML
+			@DOWN@
+			HTML {err.status_code}
+		respond {err.status_code}
+	}
+}
