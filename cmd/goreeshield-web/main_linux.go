@@ -47,6 +47,8 @@ type settings struct {
 	Assets         string `json:"assets"`
 	// Optional: services that may ask about a purpose, and which purposes.
 	Services map[string][]string `json:"services"`
+	// Optional: programs that may ask since when a purpose is off, to delete data.
+	Deleters map[string][]string `json:"deleters"`
 }
 
 func readFile(path string, private bool) ([]byte, error) {
@@ -131,7 +133,7 @@ func load(path string) (settings, web.Config, error) {
 	if err != nil {
 		return s, web.Config{}, err
 	}
-	c := web.Config{PublicURL: s.PublicURL, Issuer: s.Issuer, ClientID: s.ClientID, Instance: s.Instance, Directory: s.DataDirectory, Services: s.Services}
+	c := web.Config{PublicURL: s.PublicURL, Issuer: s.Issuer, ClientID: s.ClientID, Instance: s.Instance, Directory: s.DataDirectory, Services: s.Services, Deleters: s.Deleters}
 	if c.ClientKey, err = clientKey(s.ClientKeyFile); err != nil {
 		return s, web.Config{}, err
 	}

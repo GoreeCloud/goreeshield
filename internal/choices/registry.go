@@ -36,11 +36,11 @@ var declaredPurposes = []Purpose{
 	{
 		ID:            "demo-app-sync",
 		Name:          "Demonstration app settings sync",
-		Notice:        "Allow synthetic app settings to be kept on the test server and copied between your approved test devices. Turning this off stops the copying. What the test server already holds stays there until it is deleted.",
+		Notice:        "Allow synthetic app settings to be kept on the test server and copied between your approved test devices. Turning this off stops the copying at once. What the test server holds is deleted 30 days later, unless you turn this on again before then.",
 		Data:          "Synthetic app settings only",
 		Recipient:     "Your approved test devices and the test server; no external recipient",
-		Retention:     "Until the test server is deleted",
-		NoticeVersion: "1",
+		Retention:     "Until 30 days after you turn this off, or until you delete it from one of your devices",
+		NoticeVersion: "2",
 	},
 }
 

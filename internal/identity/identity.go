@@ -33,6 +33,12 @@ const (
 // December 23, 2026.
 const ConsentScope = "shield.consent.read"
 
+// WithdrawalsScope lets a listed program ask since when a person has turned off
+// one purpose, so that it can delete what it still holds. Nobody is signed in
+// then, so the program asks as itself. The founder approved this name on
+// December 24, 2026.
+const WithdrawalsScope = "shield.withdrawals.read"
+
 var ErrConfiguration = errors.New("invalid GoreeShield identity configuration")
 
 // Config comes from the operator. Nothing in it may be derived from a request.
@@ -42,6 +48,7 @@ type Config struct {
 	Clients  []string               // Apps allowed to call on behalf of a signed-in person.
 	Instance string                 // This GoreeShield deployment.
 	Services map[string][]string    // Optional. Services that may ask about a purpose, and which purposes.
+	Deleters map[string][]string    // Optional. Programs that may ask since when a purpose is off, and which purposes.
 	RootCAs  *x509.CertPool         // Nil uses the system roots.
 }
 
@@ -54,13 +61,14 @@ type Connection struct {
 	live             liveVerifier
 	issuer, instance string
 	services         map[string][]string
+	deleters         map[string][]string
 	now              func() time.Time
 }
 
-// Connect reads the issuer's metadata. No client is registered as a program
-// acting for itself, so the verifier refuses service accounts: a privacy choice
-// belongs to a person. A service may only ask for a person, with a token that
-// Identity exchanged for that person's own.
+// Connect reads the issuer's metadata. A privacy choice belongs to a person, so
+// a program acting for itself can neither see nor change choices. A service may
+// ask for a person, with a token that Identity exchanged for that person's own.
+// Only a listed deleter acts for itself, and it learns one date.
 func Connect(ctx context.Context, c Config) (*Connection, error) {
 	if c.Key == nil || c.Instance == "" || len(c.Clients) == 0 {
 		return nil, ErrConfiguration
@@ -75,6 +83,13 @@ func Connect(ctx context.Context, c Config) (*Connection, error) {
 		}
 		callers[id] = accesstoken.Intermediary
 	}
+	for id, purposes := range c.Deleters {
+		// Identity never lets a receiving service act for itself.
+		if _, taken := callers[id]; taken || id == "" || strings.HasSuffix(id, "-api") || len(purposes) == 0 {
+			return nil, ErrConfiguration
+		}
+		callers[id] = accesstoken.Service
+	}
 	live, err := accesstoken.Connect(ctx, accesstoken.Config{Issuer: c.Issuer, Audience: Audience, Key: c.Key, Callers: callers, RootCAs: c.RootCAs})
 	if errors.Is(err, accesstoken.ErrConfiguration) {
 		return nil, ErrConfiguration
@@ -82,11 +97,15 @@ func Connect(ctx context.Context, c Config) (*Connection, error) {
 	if err != nil {
 		return nil, authz.ErrUnavailable
 	}
-	return &Connection{live: live, issuer: c.Issuer, instance: c.Instance, services: c.Services, now: time.Now}, nil
+	return &Connection{live: live, issuer: c.Issuer, instance: c.Instance, services: c.Services, deleters: c.Deleters, now: time.Now}, nil
 }
 
 // Services returns the services that may ask, and the purposes each may name.
 func (c *Connection) Services() map[string][]string { return c.services }
+
+// Deleters returns the programs that may ask since when a purpose is off, and
+// the purposes each may name.
+func (c *Connection) Deleters() map[string][]string { return c.deleters }
 
 // Instance is the deployment that this connection's claims are bound to.
 func (c *Connection) Instance() string { return c.instance }
@@ -101,7 +120,7 @@ func Tenant(issuer string) string {
 // Guard returns a check that is good for exactly one scope. A guard for reading
 // never vouches for writing, even when the token would allow both.
 func (c *Connection) Guard(scope string) (authz.Guard, error) {
-	if c == nil || c.live == nil || (scope != ReadScope && scope != WriteScope && scope != ConsentScope) {
+	if c == nil || c.live == nil || !slices.Contains([]string{ReadScope, WriteScope, ConsentScope, WithdrawalsScope}, scope) {
 		return authz.Guard{}, ErrConfiguration
 	}
 	return authz.Guard{Verifier: scoped{c, scope}, ExpectedIssuer: c.issuer, ExpectedAudience: Audience, Now: c.now}, nil
@@ -119,16 +138,20 @@ func (s scoped) Verify(ctx context.Context, token string) (authz.Claims, error) 
 	if errors.As(err, &denied) && denied.Code == accesstoken.Unavailable {
 		return authz.Claims{}, authz.ErrUnavailable
 	}
-	if err != nil || p.Issuer != s.issuer || p.CallerType != accesstoken.Person || !slices.Contains(p.Scopes, s.scope) {
+	caller := accesstoken.Person
+	if s.scope == WithdrawalsScope {
+		caller = accesstoken.Service
+	}
+	if err != nil || p.Issuer != s.issuer || p.CallerType != caller || !slices.Contains(p.Scopes, s.scope) {
 		return authz.Claims{}, authz.ErrDenied
 	}
-	// A service asks about one purpose and nothing else. It can never read or
-	// change choices, and a person's app never asks in a service's place.
-	service := ""
-	if p.Intermediary {
+	// A program asks about one purpose and nothing else. It can never read or
+	// change choices, and a person's app never asks in its place.
+	service, asks := "", s.scope == ConsentScope || s.scope == WithdrawalsScope
+	if asks {
 		service = p.ClientID
 	}
-	if p.Intermediary != (s.scope == ConsentScope) || p.Intermediary && len(p.Scopes) != 1 {
+	if p.Intermediary != (s.scope == ConsentScope) || asks && len(p.Scopes) != 1 {
 		return authz.Claims{}, authz.ErrDenied
 	}
 	return authz.Claims{

@@ -31,7 +31,8 @@ var (
 type Service struct {
 	instance             string
 	read, write, consent authz.Guard
-	services             map[string][]string
+	withdrawals          authz.Guard
+	services, deleters   map[string][]string
 	directory            scoped.Directory
 	now                  func() time.Time
 }
@@ -49,10 +50,16 @@ func New(connection *identity.Connection, directory scoped.Directory) (*Service,
 	if err != nil {
 		return nil, err
 	}
-	for _, purposes := range connection.Services() {
-		for _, id := range purposes {
-			if _, ok := choices.FindPurpose(id); !ok {
-				return nil, identity.ErrConfiguration
+	withdrawals, err := connection.Guard(identity.WithdrawalsScope)
+	if err != nil {
+		return nil, err
+	}
+	for _, listed := range []map[string][]string{connection.Services(), connection.Deleters()} {
+		for _, purposes := range listed {
+			for _, id := range purposes {
+				if _, ok := choices.FindPurpose(id); !ok {
+					return nil, identity.ErrConfiguration
+				}
 			}
 		}
 	}
@@ -67,7 +74,8 @@ func New(connection *identity.Connection, directory scoped.Directory) (*Service,
 	} else if err != nil {
 		return nil, ErrStorage
 	}
-	return &Service{instance: connection.Instance(), read: read, write: write, consent: consent, services: connection.Services(), directory: directory, now: time.Now}, nil
+	return &Service{instance: connection.Instance(), read: read, write: write, consent: consent, withdrawals: withdrawals,
+		services: connection.Services(), deleters: connection.Deleters(), directory: directory, now: time.Now}, nil
 }
 
 // View is one person's current choices.
@@ -152,6 +160,33 @@ func (s *Service) Consented(ctx context.Context, token, purpose string) (bool, e
 	return state.Allowed(purpose), nil
 }
 
+// WithdrawnSince tells a listed program since when a person has turned off one
+// purpose, so that it can delete what it still holds. False means that there is
+// no such date: never asked, allowed, turned off by a restore, or no such
+// person. The program cannot tell these apart.
+func (s *Service) WithdrawnSince(ctx context.Context, token, purpose, person string) (time.Time, bool, error) {
+	program, err := s.withdrawals.Identify(ctx, token, s.instance, identity.WithdrawalsScope)
+	if err != nil {
+		return time.Time{}, false, err
+	}
+	if !slices.Contains(s.deleters[program.Service], purpose) {
+		return time.Time{}, false, ErrInvalid
+	}
+	store, err := s.open(authz.Claims{Tenant: program.Tenant, Subject: person})
+	if errors.Is(err, ErrDenied) {
+		return time.Time{}, false, ErrInvalid
+	}
+	if err != nil {
+		return time.Time{}, false, err
+	}
+	state, err := store.Read()
+	if err != nil {
+		return time.Time{}, false, ErrStorage
+	}
+	at, ok := state.WithdrawnSince(purpose)
+	return at, ok, nil
+}
+
 // Explain describes a proposed change and returns the digest that Allow needs.
 // It records nothing, so the read permission is enough.
 func (s *Service) Explain(ctx context.Context, token, purpose string, grant bool) (impact.Report, string, error) {
@@ -203,7 +238,8 @@ func (s *Service) Allow(ctx context.Context, token, purpose, reviewed string) (V
 	})
 }
 
-// Withdraw turns off the named purposes, or every allowed one if none is named.
+// Withdraw turns off the named purposes, or every one if none is named. What only
+// a restore turned off, or a changed notice, becomes the person's own decision.
 // It needs no review or revision: nothing may stand in the way of a withdrawal.
 func (s *Service) Withdraw(ctx context.Context, token string, purposes ...string) (View, error) {
 	store, err := s.own(ctx, s.write, identity.WriteScope, token)
@@ -217,7 +253,7 @@ func (s *Service) Withdraw(ctx context.Context, token string, purposes ...string
 	}
 	return s.update(ctx, store, func(state *choices.State, now time.Time) error {
 		for _, p := range choices.Registry() {
-			if state.Allowed(p.ID) && (len(purposes) == 0 || slices.Contains(purposes, p.ID)) {
+			if state.Unsettled(p.ID) && (len(purposes) == 0 || slices.Contains(purposes, p.ID)) {
 				if state.Withdraw(p.ID, now) != nil {
 					return ErrInvalid
 				}
