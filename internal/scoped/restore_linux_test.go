@@ -104,7 +104,7 @@ func TestRestoreNeverTurnsAChoiceBackOn(t *testing.T) {
 			t.Fatal("restore invented a withdrawal", at)
 		}
 	}
-	if at, ok := blair.WithdrawnSince(metrics); !ok || !at.Equal(now) {
+	if at, ok := blair.WithdrawnSince(metrics); !ok || !at.Equal(now.Truncate(time.Millisecond)) {
 		t.Fatal("restore lost a withdrawal", at, ok)
 	}
 	// Restoring a copy of what was restored changes neither.
@@ -116,7 +116,7 @@ func TestRestoreNeverTurnsAChoiceBackOn(t *testing.T) {
 	if at, ok := state(t, again, "alex").WithdrawnSince(metrics); ok {
 		t.Fatal("a second restore invented a withdrawal", at)
 	}
-	if at, ok := state(t, again, "blair").WithdrawnSince(metrics); !ok || !at.Equal(later) {
+	if at, ok := state(t, again, "blair").WithdrawnSince(metrics); !ok || !at.Equal(later.Truncate(time.Millisecond)) {
 		t.Fatal("a second restore lost a withdrawal", at, ok)
 	}
 	// The person can review and allow again.

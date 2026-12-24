@@ -63,6 +63,10 @@ func TestAProgramLearnsSinceWhenOnePurposeIsOff(t *testing.T) {
 	since(alice, off, true)
 	since(bob, time.Time{}, false)
 	since("nobody-0001", time.Time{}, false)
+	// A date that is still to come is not a date.
+	now = off.Add(-time.Second)
+	since(alice, time.Time{}, false)
+	now = off
 	// Turning it off again does not start over; agreeing again ends it.
 	now = now.Add(time.Hour)
 	if _, err := s.Withdraw(t.Context(), a, appSync); err != nil {

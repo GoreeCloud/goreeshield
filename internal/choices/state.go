@@ -3,6 +3,7 @@ package choices
 import (
 	"errors"
 	"fmt"
+	"math"
 	"time"
 )
 
@@ -13,9 +14,6 @@ type Choice struct {
 	NoticeVersion string    `json:"notice_version"`
 	ChangedAt     time.Time `json:"changed_at"`
 	Revision      uint64    `json:"revision,omitempty"`
-	// RestoredAt is set by a restore from a backup and cleared by the person's
-	// next decision. A restore turns everything off, which is not a withdrawal.
-	RestoredAt time.Time `json:"restored_at,omitzero"`
 }
 
 type State struct {
@@ -50,23 +48,29 @@ func (s State) Allowed(purposeID string) bool {
 // WithdrawnSince returns when the person turned a purpose off. It returns false
 // if they never decided, currently allow it, or only a restore turned it off.
 //
+// A restore continues the count of revisions from its own time in milliseconds,
+// far above any earlier count. So a revision above the time of a decision tells
+// that a restore made that decision, or came after it. This needs nothing new
+// in the file, and an earlier version can still read it.
+//
 // The person may have agreed again after the backup was made, so an earlier
 // withdrawal counts from the restore. That leaves time to agree once more.
 func (s State) WithdrawnSince(purposeID string) (time.Time, bool) {
-	if s.Revision == 0 || s.Validate() != nil {
+	if s.Revision == 0 || s.Revision > math.MaxInt64 || s.Validate() != nil {
 		return time.Time{}, false
 	}
 	c, ok := s.Choices[purposeID]
 	if !ok || c.Granted || c.Revision == 0 {
 		return time.Time{}, false
 	}
-	if c.RestoredAt.IsZero() {
-		return c.ChangedAt, true
+	decided := c.ChangedAt.UnixMilli()
+	if int64(c.Revision) > decided {
+		return time.Time{}, false
 	}
-	if c.ChangedAt.Before(c.RestoredAt) {
-		return c.RestoredAt, true
+	if int64(s.Revision) > decided {
+		return time.UnixMilli(int64(s.Revision)).UTC(), true
 	}
-	return time.Time{}, false
+	return c.ChangedAt, true
 }
 
 // Unsettled reports a decision that is not the person's own withdrawal: allowed
@@ -75,21 +79,6 @@ func (s State) Unsettled(purposeID string) bool {
 	_, decided := s.Choices[purposeID]
 	_, withdrawn := s.WithdrawnSince(purposeID)
 	return decided && !withdrawn
-}
-
-// Restore turns every purpose off without inventing a withdrawal.
-func (s *State) Restore(now time.Time) error {
-	for id := range s.Choices {
-		if s.Unsettled(id) {
-			if err := s.Withdraw(id, now); err != nil {
-				return err
-			}
-		}
-		choice := s.Choices[id]
-		choice.RestoredAt = now.UTC()
-		s.Choices[id] = choice
-	}
-	return nil
 }
 
 func (s *State) Grant(purposeID, noticeVersion string, affirmative bool, now time.Time) error {
@@ -171,9 +160,6 @@ func (s State) Validate() error {
 		}
 		if c.NoticeVersion == "" || c.ChangedAt.IsZero() || c.Revision > s.Revision {
 			return fmt.Errorf("invalid or future-revision stored decision for %q", id)
-		}
-		if c.Granted && !c.RestoredAt.IsZero() {
-			return fmt.Errorf("restored decision allows %q", id)
 		}
 	}
 	return nil

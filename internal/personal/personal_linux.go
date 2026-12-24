@@ -184,7 +184,11 @@ func (s *Service) WithdrawnSince(ctx context.Context, token, purpose, person str
 		return time.Time{}, false, ErrStorage
 	}
 	at, ok := state.WithdrawnSince(purpose)
-	return at, ok, nil
+	if !ok || at.After(s.now()) {
+		// A clock that was once wrong can leave a date in the future.
+		return time.Time{}, false, nil
+	}
+	return at, true, nil
 }
 
 // Explain describes a proposed change and returns the digest that Allow needs.

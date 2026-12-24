@@ -144,8 +144,10 @@ func (d Directory) Restore(backup string, now time.Time) (int, error) {
 			return 0, ErrBadBackup
 		}
 		state.Revision = max(state.Revision, uint64(now.UnixMilli()))
-		if state.Restore(now) != nil {
-			return 0, ErrBadBackup
+		for id, choice := range state.Choices {
+			if choice.Granted && state.Withdraw(id, now) != nil {
+				return 0, ErrBadBackup
+			}
 		}
 		restored[e.Name()] = state
 	}
