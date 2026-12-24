@@ -3,6 +3,7 @@ package choices
 import (
 	"errors"
 	"fmt"
+	"math"
 	"time"
 )
 
@@ -42,6 +43,42 @@ func (s State) Allowed(purposeID string) bool {
 	}
 	choice, ok := s.Choices[purposeID]
 	return ok && choice.Granted && choice.Revision > 0 && choice.Revision <= s.Revision && choice.NoticeVersion == purpose.NoticeVersion && !choice.ChangedAt.IsZero()
+}
+
+// WithdrawnSince returns when the person turned a purpose off. It returns false
+// if they never decided, currently allow it, or only a restore turned it off.
+//
+// A restore continues the count of revisions from its own time in milliseconds,
+// far above any earlier count. So a revision above the time of a decision tells
+// that a restore made that decision, or came after it. This needs nothing new
+// in the file, and an earlier version can still read it.
+//
+// The person may have agreed again after the backup was made, so an earlier
+// withdrawal counts from the restore. That leaves time to agree once more.
+func (s State) WithdrawnSince(purposeID string) (time.Time, bool) {
+	if s.Revision == 0 || s.Revision > math.MaxInt64 || s.Validate() != nil {
+		return time.Time{}, false
+	}
+	c, ok := s.Choices[purposeID]
+	if !ok || c.Granted || c.Revision == 0 {
+		return time.Time{}, false
+	}
+	decided := c.ChangedAt.UnixMilli()
+	if int64(c.Revision) > decided {
+		return time.Time{}, false
+	}
+	if int64(s.Revision) > decided {
+		return time.UnixMilli(int64(s.Revision)).UTC(), true
+	}
+	return c.ChangedAt, true
+}
+
+// Unsettled reports a decision that is not the person's own withdrawal: allowed
+// now, allowed under an earlier notice, or turned off by a restore.
+func (s State) Unsettled(purposeID string) bool {
+	_, decided := s.Choices[purposeID]
+	_, withdrawn := s.WithdrawnSince(purposeID)
+	return decided && !withdrawn
 }
 
 func (s *State) Grant(purposeID, noticeVersion string, affirmative bool, now time.Time) error {

@@ -37,6 +37,8 @@ const (
 	CallbackPath = "/callback"
 	// ConsentPath is for other services, never for a browser.
 	ConsentPath = "/service/v1/consent"
+	// WithdrawalPath is for programs that delete what they still hold.
+	WithdrawalPath = "/service/v1/withdrawal"
 
 	// The __Host- prefix makes browsers insist on HTTPS, this exact host and
 	// the whole site, so no other host can set or shadow these cookies.
@@ -69,6 +71,7 @@ type Config struct {
 	RootCAs   *x509.CertPool // Nil uses the system roots.
 	Files     map[string][]byte
 	Services  map[string][]string // Optional. Services that may ask, and the purposes each may name.
+	Deleters  map[string][]string // Optional. Programs that may ask since when a purpose is off, and which purposes.
 }
 
 type Server struct {
@@ -78,6 +81,7 @@ type Server struct {
 	store        *store
 	visitors     *rate.Limiter // everyone who has not signed in, together
 	services     bool
+	deleters     bool
 	now          func() time.Time
 
 	issuer          string
@@ -99,7 +103,7 @@ func New(ctx context.Context, c Config) (*Server, error) {
 	if err != nil {
 		return nil, ErrConfiguration
 	}
-	connection, err := identity.Connect(ctx, identity.Config{Issuer: c.Issuer, Key: c.APIKey, Clients: []string{c.ClientID}, Instance: c.Instance, RootCAs: c.RootCAs, Services: c.Services})
+	connection, err := identity.Connect(ctx, identity.Config{Issuer: c.Issuer, Key: c.APIKey, Clients: []string{c.ClientID}, Instance: c.Instance, RootCAs: c.RootCAs, Services: c.Services, Deleters: c.Deleters})
 	if errors.Is(err, identity.ErrConfiguration) {
 		return nil, ErrConfiguration
 	}
@@ -114,7 +118,7 @@ func New(ctx context.Context, c Config) (*Server, error) {
 		return nil, err
 	}
 	s := &Server{host: public.Host, origin: c.PublicURL, assets: assets, choices: service, store: newStore(time.Now),
-		visitors: rate.NewLimiter(20, 100), services: len(c.Services) > 0, now: time.Now, issuer: c.Issuer, client: identityClient(c)}
+		visitors: rate.NewLimiter(20, 100), services: len(c.Services) > 0, deleters: len(c.Deleters) > 0, now: time.Now, issuer: c.Issuer, client: identityClient(c)}
 	provider, err := oidc.NewProvider(oidc.ClientContext(ctx, s.client), c.Issuer)
 	if err != nil {
 		return nil, ErrIdentity
@@ -240,6 +244,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.consent(w, r)
 		return
 	}
+	if r.URL.Path == WithdrawalPath && s.deleters {
+		s.withdrawal(w, r)
+		return
+	}
 	if !strings.HasPrefix(r.URL.Path, "/api/") {
 		s.assets.ServeHTTP(w, r)
 		return
@@ -254,6 +262,35 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // consent answers one question from a service about the person it is serving.
 // Nothing but an exchanged token identifies either of them.
 func (s *Server) consent(w http.ResponseWriter, r *http.Request) {
+	var ask struct {
+		Purpose string `json:"purpose"`
+	}
+	question(w, r, &ask, func(token string) (any, error) {
+		allowed, err := s.choices.Consented(r.Context(), token, ask.Purpose)
+		return map[string]bool{"allowed": allowed}, err
+	})
+}
+
+// withdrawal tells a program since when a person has turned a purpose off, in
+// Unix seconds, or null.
+func (s *Server) withdrawal(w http.ResponseWriter, r *http.Request) {
+	var ask struct {
+		Purpose string `json:"purpose"`
+		Person  string `json:"person"`
+	}
+	question(w, r, &ask, func(token string) (any, error) {
+		at, known, err := s.choices.WithdrawnSince(r.Context(), token, ask.Purpose, ask.Person)
+		var since *int64
+		if known {
+			seconds := at.Unix()
+			since = &seconds
+		}
+		return map[string]*int64{"withdrawn_at": since}, err
+	})
+}
+
+// question reads what another program asks. A browser never may.
+func question(w http.ResponseWriter, r *http.Request, ask any, answer func(token string) (any, error)) {
 	if r.Method != http.MethodPost {
 		webui.RefuseMethod(w, "POST")
 		return
@@ -269,26 +306,23 @@ func (s *Server) consent(w http.ResponseWriter, r *http.Request) {
 	if len(given) == 1 {
 		token, bearer = strings.CutPrefix(given[0], "Bearer ")
 	}
-	var ask struct {
-		Purpose string `json:"purpose"`
-	}
-	var allowed bool
+	var found any
 	err := personal.ErrDenied
 	if bearer {
-		if webui.ReadJSON(w, r, &ask) != nil {
+		if webui.ReadJSON(w, r, ask) != nil {
 			http.Error(w, "Invalid question", http.StatusBadRequest)
 			return
 		}
-		allowed, err = s.choices.Consented(r.Context(), token, ask.Purpose)
+		found, err = answer(token)
 	}
 	switch {
 	case err == nil:
-		webui.WriteJSON(w, map[string]bool{"allowed": allowed})
+		webui.WriteJSON(w, found)
 	case errors.Is(err, personal.ErrDenied):
 		w.Header().Set("WWW-Authenticate", `Bearer error="invalid_token"`)
 		http.Error(w, "Not accepted", http.StatusUnauthorized)
 	case errors.Is(err, personal.ErrInvalid):
-		http.Error(w, "Not a purpose of this service", http.StatusForbidden)
+		http.Error(w, "Not a question of this service", http.StatusForbidden)
 	default:
 		http.Error(w, "Choices are unavailable", http.StatusServiceUnavailable)
 	}

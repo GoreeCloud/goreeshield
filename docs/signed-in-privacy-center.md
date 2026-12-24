@@ -1,8 +1,8 @@
 # Signed-in Privacy Center
 
-**Internal document revision:** rev.2
+**Internal document revision:** rev.3
 
-**Last edited:** 2026-12-23T21:53:18+00:00
+**Last edited:** 2026-12-24T18:26:10+00:00
 
 Status: development. `goreeshield-web` puts the Privacy Center behind
 GoreeCloud Identity sign-in, so each person sees and changes only their own
@@ -82,6 +82,7 @@ any setting is unknown, repeated or unsafe. Run it with `goreeshield-web --confi
 | `data_directory` | Private folder for choices |
 | `assets` | Folder of the built page (`web/dist`) |
 | `services` | Optional. Services that may [ask about a purpose](identity-connection.md#how-a-service-asks), for example `{"opensync-api": ["demo-app-sync"]}` |
+| `deleters` | Optional. Programs that may ask [since when a purpose is off](identity-connection.md#how-a-program-learns-that-it-must-delete), for example `{"opensync-cleanup": ["demo-app-sync"]}` |
 
 The two keys must be different, in files that only the service's account can read. Register
 `<public_url>/callback` as the client's only redirect address, and include the
@@ -148,7 +149,10 @@ goreeshield-web --config /absolute/settings.json --restore /absolute/backup
 ```
 
 This keeps each person's history but turns every permission **off** until they
-allow it again. If any choices file in the backup is damaged, nothing is
+allow it again. This is not a withdrawal, so nothing is deleted because of it. For
+someone who had already withdrawn, any [waiting time before deletion](identity-connection.md#how-a-program-learns-that-it-must-delete)
+starts again, because they may have agreed after the backup was made. Tell everyone after a
+restore, so that they can decide again. If any choices file in the backup is damaged, nothing is
 restored. `instance` and `issuer` must be the same as before.
 
 The service refuses to start on a folder that was copied or put back. It cannot

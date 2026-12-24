@@ -203,6 +203,8 @@ func TestIncompleteOrUnsafeSettingsStopTheService(t *testing.T) {
 	expect("unknown purpose for a service", services(`{"opensync-api":["private-name"]}`), "configuration")
 	expect("service without a purpose", services(`{"opensync-api":[]}`), "configuration")
 	expect("one purpose, not a list", services(`{"opensync-api":"demo-app-sync"}`), "invalid")
+	expect("a receiving service that deletes", services(`{"opensync-api":["demo-app-sync"]},"deleters":{"relay-api":["demo-app-sync"]}`), "configuration")
+	expect("a program without a purpose", services(`{},"deleters":{"opensync-cleanup":[]}`), "configuration")
 	expect("repeated setting", f.write("twice.json", `{"instance":"a","Instance":"b"}`, 0o600), "repeated")
 	if err := run(t.Context(), nil, io.Discard); err == nil {
 		t.Error("started without settings")

@@ -97,6 +97,28 @@ func TestRestoreNeverTurnsAChoiceBackOn(t *testing.T) {
 	if len(alex.Choices) != 2 || !blair.Choices[metrics].ChangedAt.Equal(start) {
 		t.Fatal("restore lost history", alex, blair)
 	}
+	// Alex never turned anything off as far as the backup shows. Blair did, but
+	// may have agreed again since, so the time starts over.
+	for _, purpose := range []string{metrics, remote} {
+		if at, ok := alex.WithdrawnSince(purpose); ok {
+			t.Fatal("restore invented a withdrawal", at)
+		}
+	}
+	if at, ok := blair.WithdrawnSince(metrics); !ok || !at.Equal(now.Truncate(time.Millisecond)) {
+		t.Fatal("restore lost a withdrawal", at, ok)
+	}
+	// Restoring a copy of what was restored changes neither.
+	again := Directory{Root: filepath.Join(t.TempDir(), "again")}
+	later := now.Add(time.Hour)
+	if _, err := again.Restore(copied(t, back.Root), later); err != nil {
+		t.Fatal(err)
+	}
+	if at, ok := state(t, again, "alex").WithdrawnSince(metrics); ok {
+		t.Fatal("a second restore invented a withdrawal", at)
+	}
+	if at, ok := state(t, again, "blair").WithdrawnSince(metrics); !ok || !at.Equal(later.Truncate(time.Millisecond)) {
+		t.Fatal("a second restore lost a withdrawal", at, ok)
+	}
 	// The person can review and allow again.
 	change(t, back, "alex", grant(metrics, now.Add(time.Second)))
 	if !state(t, back, "alex").Allowed(metrics) {
