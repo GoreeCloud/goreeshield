@@ -165,6 +165,28 @@ for (const colorScheme of ['light', 'dark']) {
   });
 }
 
+test('the open page is easy to tell apart in high contrast', async ({center: page}) => {
+  await page.emulateMedia({forcedColors: 'active'});
+  for (const open of ['Choices', 'Activity', 'About']) {
+    await page.getByRole('link', {name: open, exact: true}).click();
+    await expect(page.getByRole('link', {name: open, exact: true})).toHaveAttribute('aria-current', 'page');
+    const lines = await page.getByRole('navigation', {name: 'Privacy Center'}).getByRole('link').evaluateAll(links =>
+      links.map(link => ({name: link.textContent, line: getComputedStyle(link).borderBlockEndColor})));
+    const [current] = lines.filter(({name}) => name === open);
+    const others = lines.filter(({name}) => name !== open);
+    expect(new Set(others.map(({line}) => line)).size).toBe(1);
+    expect(others[0].line).not.toBe(current.line);
+    // A transparent line is drawn in high contrast, so the other tabs must match the page.
+    expect(others[0].line).toBe(await page.evaluate(() => {
+      const probe = document.body.appendChild(document.createElement('i'));
+      probe.style.color = 'Canvas';
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return color;
+    }));
+  }
+});
+
 test('shows the approved app icon in the page and the browser tab', async ({center: page}) => {
   const shown = page.getByRole('banner').locator('img');
   await expect(shown).toHaveJSProperty('complete', true);
