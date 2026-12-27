@@ -1,0 +1,211 @@
+{
+ "apis": [
+  {
+   "clientId": "shield-api",
+   "enabled": false,
+   "publicClient": false,
+   "bearerOnly": false,
+   "protocol": "openid-connect",
+   "standardFlowEnabled": false,
+   "directAccessGrantsEnabled": false,
+   "implicitFlowEnabled": false,
+   "serviceAccountsEnabled": false,
+   "fullScopeAllowed": false,
+   "clientAuthenticatorType": "client-jwt",
+   "redirectUris": [],
+   "webOrigins": [],
+   "defaultClientScopes": [],
+   "optionalClientScopes": [],
+   "attributes": {
+    "use.jwks.string": "true",
+    "use.jwks.url": "false",
+    "jwks.string": "",
+    "token.endpoint.auth.signing.alg": "ES256",
+    "token.endpoint.auth.signing.max.exp": "60"
+   }
+  },
+  {
+   "clientId": "relay-api",
+   "enabled": false,
+   "publicClient": false,
+   "bearerOnly": false,
+   "protocol": "openid-connect",
+   "standardFlowEnabled": false,
+   "directAccessGrantsEnabled": false,
+   "implicitFlowEnabled": false,
+   "serviceAccountsEnabled": false,
+   "fullScopeAllowed": false,
+   "clientAuthenticatorType": "client-jwt",
+   "redirectUris": [],
+   "webOrigins": [],
+   "defaultClientScopes": [],
+   "optionalClientScopes": [],
+   "attributes": {
+    "use.jwks.string": "true",
+    "use.jwks.url": "false",
+    "jwks.string": "",
+    "token.endpoint.auth.signing.alg": "ES256",
+    "token.endpoint.auth.signing.max.exp": "60"
+   }
+  }
+ ],
+ "scopes": [
+  {
+   "name": "shield.choices.read",
+   "protocol": "openid-connect",
+   "description": "Allows shield.choices.read at shield-api",
+   "attributes": {
+    "include.in.token.scope": "true",
+    "display.on.consent.screen": "true"
+   },
+   "protocolMappers": [
+    {
+     "name": "shield-api-audience",
+     "protocol": "openid-connect",
+     "protocolMapper": "oidc-audience-mapper",
+     "config": {
+      "included.client.audience": "shield-api",
+      "access.token.claim": "true",
+      "introspection.token.claim": "true",
+      "id.token.claim": "false"
+     }
+    }
+   ]
+  },
+  {
+   "name": "shield.choices.write",
+   "protocol": "openid-connect",
+   "description": "Allows shield.choices.write at shield-api",
+   "attributes": {
+    "include.in.token.scope": "true",
+    "display.on.consent.screen": "true"
+   },
+   "protocolMappers": [
+    {
+     "name": "shield-api-audience",
+     "protocol": "openid-connect",
+     "protocolMapper": "oidc-audience-mapper",
+     "config": {
+      "included.client.audience": "shield-api",
+      "access.token.claim": "true",
+      "introspection.token.claim": "true",
+      "id.token.claim": "false"
+     }
+    }
+   ]
+  },
+  {
+   "name": "relay.consents.read",
+   "protocol": "openid-connect",
+   "description": "Allows relay.consents.read at relay-api",
+   "attributes": {
+    "include.in.token.scope": "true",
+    "display.on.consent.screen": "true"
+   },
+   "protocolMappers": [
+    {
+     "name": "relay-api-audience",
+     "protocol": "openid-connect",
+     "protocolMapper": "oidc-audience-mapper",
+     "config": {
+      "included.client.audience": "relay-api",
+      "access.token.claim": "true",
+      "introspection.token.claim": "true",
+      "id.token.claim": "false"
+     }
+    }
+   ]
+  },
+  {
+   "name": "relay.consents.write",
+   "protocol": "openid-connect",
+   "description": "Allows relay.consents.write at relay-api",
+   "attributes": {
+    "include.in.token.scope": "true",
+    "display.on.consent.screen": "true"
+   },
+   "protocolMappers": [
+    {
+     "name": "relay-api-audience",
+     "protocol": "openid-connect",
+     "protocolMapper": "oidc-audience-mapper",
+     "config": {
+      "included.client.audience": "relay-api",
+      "access.token.claim": "true",
+      "introspection.token.claim": "true",
+      "id.token.claim": "false"
+     }
+    }
+   ]
+  }
+ ],
+ "apps": [
+  {
+   "clientId": "shield-web",
+   "enabled": false,
+   "publicClient": false,
+   "protocol": "openid-connect",
+   "standardFlowEnabled": true,
+   "directAccessGrantsEnabled": false,
+   "implicitFlowEnabled": false,
+   "serviceAccountsEnabled": false,
+   "fullScopeAllowed": false,
+   "redirectUris": [
+    "https://shield.example/callback"
+   ],
+   "webOrigins": [],
+   "defaultClientScopes": [
+    "basic"
+   ],
+   "optionalClientScopes": [
+    "shield.choices.read",
+    "shield.choices.write",
+    "relay.consents.read",
+    "relay.consents.write"
+   ],
+   "attributes": {
+    "pkce.code.challenge.method": "S256",
+    "post.logout.redirect.uris": "-",
+    "use.jwks.string": "true",
+    "use.jwks.url": "false",
+    "jwks.string": "",
+    "token.endpoint.auth.signing.alg": "ES256",
+    "token.endpoint.auth.signing.max.exp": "60",
+    "access.token.header.type.rfc9068": "true",
+    "access.token.signed.response.alg": "RS256",
+    "access.token.lifespan": "300"
+   },
+   "clientAuthenticatorType": "client-jwt",
+   "protocolMappers": [
+    {
+     "name": "client-id",
+     "protocol": "openid-connect",
+     "protocolMapper": "oidc-hardcoded-claim-mapper",
+     "config": {
+      "claim.name": "client_id",
+      "claim.value": "shield-web",
+      "jsonType.label": "String",
+      "access.token.claim": "true",
+      "introspection.token.claim": "true",
+      "id.token.claim": "false",
+      "userinfo.token.claim": "false"
+     }
+    },
+    {
+     "name": "account-name",
+     "protocol": "openid-connect",
+     "protocolMapper": "oidc-usermodel-attribute-mapper",
+     "config": {
+      "user.attribute": "username",
+      "claim.name": "preferred_username",
+      "jsonType.label": "String",
+      "id.token.claim": "true",
+      "access.token.claim": "false",
+      "introspection.token.claim": "false",
+      "userinfo.token.claim": "false"
+     }
+    }
+   ]
+  }
+ ]
+}

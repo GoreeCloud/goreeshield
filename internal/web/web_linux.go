@@ -27,6 +27,7 @@ import (
 	"github.com/GoreeCloud/goreeshield/internal/choices"
 	"github.com/GoreeCloud/goreeshield/internal/identity"
 	"github.com/GoreeCloud/goreeshield/internal/personal"
+	"github.com/GoreeCloud/goreeshield/internal/relay"
 	"github.com/GoreeCloud/goreeshield/internal/scoped"
 	"github.com/GoreeCloud/goreeshield/internal/webui"
 	"github.com/GoreeCloud/identity/integrations/oidc/accesstoken"
@@ -72,6 +73,8 @@ type Config struct {
 	Files     map[string][]byte
 	Services  map[string][]string // Optional. Services that may ask, and the purposes each may name.
 	Deleters  map[string][]string // Optional. Programs that may ask since when a purpose is off, and which purposes.
+	RelayURL  string              // Optional. Exact HTTPS origin of GoreeCloud Relay's consent API.
+	RelayCAs  *x509.CertPool      // Nil uses the system roots.
 }
 
 type Server struct {
@@ -82,6 +85,7 @@ type Server struct {
 	visitors     *rate.Limiter // everyone who has not signed in, together
 	services     bool
 	deleters     bool
+	relay        *relay.Client // nil when not configured
 	now          func() time.Time
 
 	issuer          string
@@ -140,6 +144,12 @@ func New(ctx context.Context, c Config) (*Server, error) {
 	endpoint.AuthStyle = oauth2.AuthStyleInParams // The proof goes in the form.
 	s.oauth = oauth2.Config{ClientID: c.ClientID, Endpoint: endpoint, RedirectURL: c.PublicURL + CallbackPath,
 		Scopes: []string{oidc.ScopeOpenID, identity.ReadScope, identity.WriteScope}}
+	if c.RelayURL != "" {
+		if s.relay, err = relay.New(c.RelayURL, c.RelayCAs); err != nil {
+			return nil, ErrConfiguration
+		}
+		s.oauth.Scopes = append(s.oauth.Scopes, relay.ReadScope, relay.WriteScope)
+	}
 	s.verifier = provider.Verifier(&oidc.Config{ClientID: c.ClientID, SupportedSigningAlgs: []string{oidc.RS256}, Now: func() time.Time { return s.now() }})
 	s.revokeURL = more.Revoke
 	// Identity asks the person to confirm. No token is put in the address.
@@ -345,11 +355,12 @@ func busy(w http.ResponseWriter) {
 var methods = map[string][]string{
 	"/api/v1/session": {"GET"}, "/api/v1/sign-in": {"POST"}, "/api/v1/sign-out": {"POST"},
 	"/api/v1/choices": {"GET", "POST"}, "/api/v1/impact": {"POST"}, "/api/v1/withdraw-all": {"POST"},
+	connectionsPath: {"GET", "POST"}, withdrawPath: {"POST"},
 }
 
 func (s *Server) api(w http.ResponseWriter, r *http.Request) {
 	allow, known := methods[r.URL.Path]
-	if !known {
+	if !known || s.relay == nil && strings.HasPrefix(r.URL.Path, connectionsPath) {
 		http.NotFound(w, r)
 		return
 	}
@@ -389,7 +400,7 @@ func (s *Server) api(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.URL.Path {
 	case "/api/v1/session":
-		webui.WriteJSON(w, page{Mode: "signed-in", Token: current.csrf, Account: current.account})
+		webui.WriteJSON(w, page{Mode: "signed-in", Token: current.csrf, Account: current.account, Connections: s.relay != nil})
 	case "/api/v1/sign-in":
 		http.Error(w, "Already signed in", http.StatusConflict)
 	case "/api/v1/sign-out":
@@ -397,6 +408,8 @@ func (s *Server) api(w http.ResponseWriter, r *http.Request) {
 		http.SetCookie(w, cookie(sessionCookie, "", 0))
 		s.revoke(r.Context(), current)
 		webui.WriteJSON(w, page{Mode: "signed-out"})
+	case connectionsPath, withdrawPath:
+		s.connections(w, r, id, current)
 	default:
 		s.personal(w, r, id, current)
 	}
@@ -407,6 +420,7 @@ type page struct {
 	Token           string `json:"token,omitempty"`
 	IdentitySignOut string `json:"identity_sign_out,omitempty"`
 	Account         string `json:"account,omitempty"`
+	Connections     bool   `json:"connections,omitempty"` // the page may offer them
 }
 
 // --- signing in and out ---
@@ -517,6 +531,15 @@ func (s *Server) exchange(ctx context.Context, attempt signIn, query url.Values)
 		attempt.fresh && time.Unix(extra.AuthTime, 0).Before(attempt.started.Add(-clockTolerance)) {
 		return person{}, nil, errSignedOut
 	}
+	// The first token names both services, so neither accepts it.
+	if s.relay != nil {
+		if tokens, err = s.renew(ctx, tokens.RefreshToken, shieldScopes); err != nil {
+			return person{}, nil, errSignedOut
+		}
+		if again, err := s.idToken(ctx, tokens); err != nil || !same(again.Subject, claims.Subject) {
+			return person{}, nil, errSignedOut
+		}
+	}
 	// The access token must already work for this person's own choices.
 	if _, err := s.choices.View(ctx, tokens.AccessToken); err != nil {
 		return person{}, nil, errSignedOut
@@ -544,23 +567,13 @@ func (s *Server) accessToken(ctx context.Context, current *session) (string, err
 	if s.now().Before(current.token.Expiry.Add(-refreshEarly)) {
 		return current.token.AccessToken, nil
 	}
-	// Identity may replace the refresh token. If the browser leaves half-way,
-	// finish anyway, or the replacement would be lost.
-	ctx = oidc.ClientContext(context.WithoutCancel(ctx), s.client)
-	renewed, err := s.oauth.TokenSource(ctx, &oauth2.Token{RefreshToken: current.token.RefreshToken}).Token()
-	var refused *oauth2.RetrieveError
-	if errors.As(err, &refused) && refused.ErrorCode == "invalid_grant" {
-		current.token = nil
-		return "", errSignedOut
+	var scopes []string
+	if s.relay != nil {
+		scopes = shieldScopes
 	}
+	renewed, err := s.renewed(ctx, current, scopes)
 	if err != nil {
-		return "", personal.ErrUnavailable
-	}
-	// A renewed token must still belong to the person who signed in.
-	claims, err := s.idToken(ctx, renewed)
-	if err != nil || !same(claims.Subject, current.subject) {
-		current.token = nil
-		return "", errSignedOut
+		return "", err
 	}
 	current.token = renewed
 	return renewed.AccessToken, nil
@@ -575,7 +588,7 @@ func (s *Server) revoke(ctx context.Context, ended *session) {
 		return
 	}
 	form := url.Values{"token": {ended.token.RefreshToken}, "token_type_hint": {"refresh_token"}}
-	ended.token = nil
+	ended.token, ended.relay = nil, nil
 	request, err := http.NewRequestWithContext(context.WithoutCancel(ctx), http.MethodPost, s.revokeURL, strings.NewReader(form.Encode()))
 	if err != nil {
 		return

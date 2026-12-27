@@ -2,7 +2,9 @@ name: Service rehearsal
 
 # Installs the signed-in Privacy Center on a disposable machine with made-up
 # people: install, back up, upgrade, lose data, restore, roll back, remove.
-# Once as a system service, and once as the server package in deploy/.
+# Once as a system service, and once as the server package in deploy/. Also tests
+# Connections with GoreeCloud Relay's own program, a disposable database and the
+# engine behind GoreeCloud Identity.
 
 on:
   pull_request:
@@ -19,8 +21,46 @@ concurrency:
 env:
   # The version to upgrade from and roll back to.
   PREVIOUS: f3fda46fced56fd6732b81d6bc7d2e1849139663
+  # The Relay version to test with.
+  RELAY: f4307ed70b208f309db4c2217fa05acb9aedcd7d
 
 jobs:
+  relay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: GoreeCloud/relay
+          ref: ${{ env.RELAY }}
+          path: .relay
+          persist-credentials: false
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version: "1.27.5"
+          cache: false
+      - name: Build Relay
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          set -euo pipefail
+          test "$(git -C .relay rev-parse HEAD)" = "$RELAY"
+          go -C .relay/server build -trimpath -o "$RUNNER_TEMP/relayd" .
+      - name: Test Connections with it
+        env:
+          GOREESHIELD_RELAY_SOURCE: ${{ github.workspace }}/.relay
+          GOREESHIELD_RELAY_POSTGRES: postgres@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+          GOREESHIELD_IDENTITY_IMAGE: quay.io/keycloak/keycloak@sha256:2fb894a2f22d48cecaf538fa7c552e6cbd8958dbd4f39f5c2718fbdf37778b17 # 26.8.4
+        run: |
+          set -euo pipefail
+          docker pull --quiet "$GOREESHIELD_RELAY_POSTGRES"
+          docker pull --quiet "$GOREESHIELD_IDENTITY_IMAGE"
+          GOREESHIELD_RELAY_PROGRAM="$RUNNER_TEMP/relayd" go test -race -count=1 -v -run '^TestWithTheRealRelay' ./internal/web | tee "$RUNNER_TEMP/relay.log"
+          test "$(grep -c '^--- PASS: TestWithTheRealRelay' "$RUNNER_TEMP/relay.log")" = 2 # none skipped
+
   package:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

@@ -2,7 +2,9 @@
 
 // Command demo runs the signed-in Privacy Center with a made-up Identity server
 // that lets anyone pick a made-up person. It exists for browser tests and local
-// viewing. It listens on 127.0.0.1 only and deletes its choices on exit.
+// viewing. With "relay" as second argument it also has a made-up GoreeCloud Relay
+// with connections for alex and none for blair. It listens on 127.0.0.1 only and
+// deletes its choices on exit.
 package main
 
 import (
@@ -17,6 +19,8 @@ import (
 	"syscall"
 
 	"github.com/GoreeCloud/goreeshield/internal/identity/issuertest"
+	"github.com/GoreeCloud/goreeshield/internal/relay"
+	"github.com/GoreeCloud/goreeshield/internal/relay/relaytest"
 	"github.com/GoreeCloud/goreeshield/internal/web"
 	"github.com/GoreeCloud/goreeshield/internal/webui"
 )
@@ -28,8 +32,9 @@ func (*process) Fatal(v ...any)     { panic(fmt.Sprint(v...)) }
 func (p *process) Cleanup(f func()) { p.cleanup = append(p.cleanup, f) }
 
 func run() error {
-	if len(os.Args) != 2 {
-		return errors.New("usage: demo <built page folder>")
+	withRelay := len(os.Args) == 3 && os.Args[2] == "relay"
+	if len(os.Args) != 2 && !withRelay {
+		return errors.New("usage: demo <built page folder> [relay]")
 	}
 	files, err := webui.Load(os.Args[1])
 	if err != nil {
@@ -52,10 +57,15 @@ func run() error {
 	var handler http.Handler
 	site := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { handler.ServeHTTP(w, r) }))
 	address := "https://" + site.Listener.Addr().String()
-	handler, err = web.New(ctx, web.Config{PublicURL: address, Issuer: issuer.Space("personal"), ClientID: issuertest.WebApp,
+	config := web.Config{PublicURL: address, Issuer: issuer.Space("personal"), ClientID: issuertest.WebApp,
 		ClientKey: issuer.WebKey, APIKey: issuer.APIKey, Instance: "demo", Directory: filepath.Join(folder, "choices"),
-		RootCAs: issuer.Roots(), Files: files})
-	if err != nil {
+		RootCAs: issuer.Roots(), Files: files}
+	if withRelay {
+		other := relaytest.New(p, func(token, scope string) (string, bool) { return issuer.Person(token, relay.Audience, scope) })
+		other.Sample(issuertest.People["alex"])
+		config.RelayURL, config.RelayCAs = other.URL, other.Roots()
+	}
+	if handler, err = web.New(ctx, config); err != nil {
 		return err
 	}
 	site.StartTLS()

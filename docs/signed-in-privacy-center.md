@@ -1,13 +1,15 @@
 # Signed-in Privacy Center
 
-**Internal document revision:** rev.3
+**Internal document revision:** rev.4
 
-**Last edited:** 2026-12-24T18:26:10+00:00
+**Last edited:** 2026-12-27T05:43:48+00:00
 
 Status: development. `goreeshield-web` puts the Privacy Center behind
 GoreeCloud Identity sign-in, so each person sees and changes only their own
 choices. The purposes are still made-up examples and no application follows
 them. It is not deployed, and it has only been used with synthetic accounts.
+It can also show [connections](connections.md) from GoreeCloud Relay, which is off
+unless configured.
 
 ## How sign-in works
 
@@ -15,7 +17,8 @@ them. It is not deployed, and it has only been used with synthetic accounts.
    another account**. It never asks for a password.
 2. The server starts an authorization code request with PKCE, `state` and
    `nonce`, tied to this browser by a short-lived cookie. It asks for `openid`,
-   `shield.choices.read` and `shield.choices.write`. It does not ask for the
+   `shield.choices.read` and `shield.choices.write`, and with Relay also for
+   `relay.consents.read` and `relay.consents.write`. It does not ask for the
    person's profile or email.
 3. Identity returns the browser to `/callback`. An attempt works once and only
    for ten minutes.
@@ -83,6 +86,7 @@ any setting is unknown, repeated or unsafe. Run it with `goreeshield-web --confi
 | `assets` | Folder of the built page (`web/dist`) |
 | `services` | Optional. Services that may [ask about a purpose](identity-connection.md#how-a-service-asks), for example `{"opensync-api": ["demo-app-sync"]}` |
 | `deleters` | Optional. Programs that may ask [since when a purpose is off](identity-connection.md#how-a-program-learns-that-it-must-delete), for example `{"opensync-cleanup": ["demo-app-sync"]}` |
+| `relay_url`, `relay_ca` | Optional. Where [GoreeCloud Relay](connections.md#turn-it-on) answers, and its certificate authority |
 
 The two keys must be different, in files that only the service's account can read. Register
 `<public_url>/callback` as the client's only redirect address, and include the
@@ -172,6 +176,8 @@ and 2,048 unfinished sign-ins are held.
 npm --prefix web ci --ignore-scripts && npm --prefix web run build
 go run ./internal/web/demo "$PWD/web/dist"
 ```
+
+Add `relay` at the end to see [connections](connections.md) too; `alex` has four.
 
 This starts a made-up Identity server on this computer that lets you pick
 `alex` or `blair`. The browser warns about its temporary certificate. Never use

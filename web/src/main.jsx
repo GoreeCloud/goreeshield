@@ -4,15 +4,18 @@ import '@goreecloud/ui/tokens.css';
 import '@goreecloud/ui/components.css';
 import './preview.css';
 import './welcome.css';
+import './connections.css';
 import appIcon from './icon.svg';
 import {Opening, Welcome} from './welcome.jsx';
+import {Connections, Mark, connectionActivity, moment, useConnections} from './connections.jsx';
 import {BUSY, CHANGED, REFUSED, SIGNED_OUT, explain, readChoices, readSession, recordChoice, signIn, signOut, withdrawAll} from './api.js';
 
 const OUT_OF_DATE = 'This page was out of date, so nothing was changed. Check whose choices these are.';
-const VIEWS = [['choices', 'Choices'], ['activity', 'Activity'], ['about', 'About']];
+const ALL_VIEWS = [['choices', 'Choices'], ['connections', 'Connections'], ['activity', 'Activity'], ['about', 'About']];
+const VIEWS = ALL_VIEWS.filter(([id]) => id !== 'connections');
 const SIGNED_OUT_VIEWS = [['choices', 'Sign in'], ['about', 'About']];
 const SIGN_IN_FAILED = '#sign-in-failed';
-const viewFromHash = () => VIEWS.find(([id]) => '#' + id === window.location.hash)?.[0] ?? 'choices';
+const viewFromHash = () => ALL_VIEWS.find(([id]) => '#' + id === window.location.hash)?.[0] ?? 'choices';
 const stateLabel = allowed => (allowed ? 'Allowed' : 'Off');
 
 function State({allowed}) {
@@ -97,6 +100,20 @@ function Activity({snapshot, preview}) {
   </>;
 }
 
+// Choices and connections in one list, newest first.
+function Log({snapshot, connections: {data, away}}) {
+  const entries = [...connectionActivity(data), ...snapshot.activity.map(e => ({key: 'choice-' + e.sequence, title: e.granted ? 'You allowed a purpose' : 'You turned a purpose off', granted: e.granted, who: e.name, at: e.recorded_at}))]
+    .sort((a, b) => new Date(b.at) - new Date(a.at));
+  return <>
+    <p className="soft lead-in log-intro">Your decisions and every change to your connections. Connections are kept for one year. For a purpose, only the latest choice is kept.</p>
+    {away && <p role="alert" className="gc-alert notice"><span>Your connections cannot be shown right now, so they are missing here.</span></p>}
+    {entries.length === 0 ? !away && data && <p className="empty">Nothing recorded yet.</p> : <ol className="plain log" aria-label="Recorded activity">
+      {entries.map(e => <li key={e.key}><Mark granted={e.granted}/><div><strong>{e.title}</strong><span>{e.who}</span><time dateTime={e.at}>{moment(e.at)}</time></div></li>)}
+    </ol>}
+    {data?.activity_more && <p className="soft">Older entries are not shown.</p>}
+  </>;
+}
+
 function About({preview}) {
   return <>
     <p className="gc-readable">{preview
@@ -121,7 +138,7 @@ function App() {
   const [opened, setOpened] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  const [view, setView] = useState(viewFromHash);
+  const [chosen, setView] = useState(viewFromHash);
   const [failedSignIn] = useState(() => window.location.hash === SIGN_IN_FAILED);
   const [focusPurpose, setFocusPurpose] = useState(null);
 
@@ -155,6 +172,15 @@ function App() {
     }
   }, [load]);
   const refresh = useCallback(() => run(load, () => 'The service is not responding. Your choices cannot be shown.'), [run, load]);
+
+  const endHere = useCallback(() => run(async () => {throw Object.assign(new Error(SIGNED_OUT), {code: SIGNED_OUT});}, () => ''), [run]);
+  const connections = useConnections(session, endHere);
+  const view = chosen === 'connections' && session && !connections.on ? 'choices' : chosen;
+  // Read them again each time the page or the activity opens.
+  const {on: connected, refresh: readAgain} = connections;
+  useEffect(() => {
+    if (connected && (view === 'connections' || view === 'activity')) readAgain();
+  }, [connected, view, readAgain]);
 
   useEffect(() => {
     if (failedSignIn) window.history.replaceState(null, '', '/');
@@ -208,14 +234,14 @@ function App() {
 
   const preview = session?.mode === 'preview';
   const signedOut = session?.mode === 'signed-out';
-  const title = VIEWS.find(([id]) => id === view)[1];
+  const title = ALL_VIEWS.find(([id]) => id === view)[1];
   if (!opened && !session) return <Opening/>;
   if (view !== 'about' && (signedOut || !session)) return <Welcome session={session} busy={busy} message={message} error={error} onSignIn={startSignIn} onRetry={refresh}/>;
   return <div className="gc-content-first shell">
     <a className="gc-link-skip" href="#main" onClick={event => {event.preventDefault(); document.getElementById('main').focus();}}>Skip to content</a>
     <header className="gc-content-toolbar">
       <div className="identity"><img src={appIcon} alt="" width="36" height="36"/><strong>GoreeShield</strong></div>
-      <nav aria-label="Privacy Center">{(signedOut || !session ? SIGNED_OUT_VIEWS : VIEWS).map(([id, label]) => <a key={id} href={'#' + id} aria-current={view === id ? 'page' : undefined}>{label}</a>)}</nav>
+      <nav aria-label="Privacy Center" className={connected ? 'four' : undefined}>{(signedOut || !session ? SIGNED_OUT_VIEWS : connected ? ALL_VIEWS : VIEWS).map(([id, label]) => <a key={id} href={'#' + id} aria-current={view === id ? 'page' : undefined}>{label}</a>)}</nav>
       {session?.mode === 'signed-in'
         ? <div className="account">
           {session.account && <span className="account-name" title={session.account}><span className="sr-only">Signed in as </span>{session.account}</span>}
@@ -223,14 +249,16 @@ function App() {
         </div>
         : <span className="gc-badge">{preview ? 'Preview · made-up data' : 'Development'}</span>}
     </header>
-    <main id="main" className="gc-container content" tabIndex="-1">
-      <div className="row"><h1 className="gc-title" id="view-title" tabIndex="-1">{title}</h1>{view !== 'about' && <button type="button" className="gc-button gc-button--quiet" onClick={refresh} disabled={busy}>Refresh</button>}</div>
-      <p role="status" className="status">{busy ? 'Checking…' : message}</p>
+    <main id="main" className={'gc-container content' + (view === 'connections' ? ' content--wide' : '')} tabIndex="-1">
+      <div className="row"><h1 className="gc-title" id="view-title" tabIndex="-1">{title}</h1>{view !== 'about' && view !== 'connections' && <button type="button" className="gc-button gc-button--quiet" onClick={refresh} disabled={busy}>Refresh</button>}</div>
+      {view !== 'connections' && <p role="status" className={connected && view === 'activity' && !message ? 'sr-only' : 'status'}>{busy ? 'Checking…' : message}</p>}
       {error && <p role="alert" className="gc-alert" data-kind="negative">{error}</p>}
       {view === 'about' && <About preview={preview}/>}
       {view !== 'about' && !snapshot && !busy && <p className="empty">No permission is assumed while the service is unavailable.</p>}
       {view === 'choices' && snapshot && <Choices snapshot={snapshot} busy={busy} onReview={review} onWithdraw={withdraw} onWithdrawAll={everythingOff}/>}
-      {view === 'activity' && snapshot && <Activity snapshot={snapshot} preview={preview}/>}
+      {view === 'connections' && snapshot && <Connections connections={connections}/>}
+      {view === 'activity' && snapshot && connected && <Log snapshot={snapshot} connections={connections}/>}
+      {view === 'activity' && snapshot && !connected && <Activity snapshot={snapshot} preview={preview}/>}
     </main>
     {impact && <ImpactDialog impact={impact} busy={busy} onCancel={() => setImpact(null)} onConfirm={confirm}/>}
   </div>;

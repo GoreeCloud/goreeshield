@@ -40,6 +40,10 @@ export const readSession = () => request('/api/v1/session');
 export const signIn = (session, anotherAccount) => send(session.token, '/api/v1/sign-in', {another_account: anotherAccount});
 export const signOut = session => send(session.token, '/api/v1/sign-out', {});
 
+export const readConnections = () => request('/api/v1/connections');
+export const decideConnection = (token, {id, revision}, allow) => send(token, '/api/v1/connections', {id, revision, allow, acknowledged: allow});
+export const withdrawConnections = token => send(token, '/api/v1/connections/withdraw-all', {});
+
 export const readChoices = () => request('/api/v1/choices');
 export const explain = (snapshot, purpose, grant) => post(snapshot, '/api/v1/impact', {purpose, grant});
 export const recordChoice = (snapshot, choice) => post(snapshot, '/api/v1/choices', choice);
