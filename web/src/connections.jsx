@@ -164,12 +164,14 @@ export function Connections({connections: {data, away, busy, message, error, run
     setFocus('view-title');
   };
   return <>
+    <div className="intro">
     <p className="soft lead-in">What your apps may send to other places. Nothing is sent until you allow it.</p>
     <p role="status" className={message ? 'done' : 'sr-only'}>{busy ? 'Checking…' : message}</p>
     {error && <p role="alert" className="gc-alert notice"><span>{error.strong && <strong>{error.strong} </strong>}{error.text}</span></p>}
     <div className="row lead">
       <p className="count" aria-live="polite">{allowed === 0 ? 'Nothing is sent' : `${allowed} of ${list.length} allowed`}</p>
       {allowed > 0 && <button type="button" className="gc-button gc-button--outline" disabled={busy} onClick={everything}>Withdraw all</button>}
+    </div>
     </div>
     <ul className="plain connections" aria-label="Connections">
       {list.map(c => <li key={c.id}>

@@ -105,7 +105,7 @@ function Log({snapshot, connections: {data, away}}) {
   const entries = [...connectionActivity(data), ...snapshot.activity.map(e => ({key: 'choice-' + e.sequence, title: e.granted ? 'You allowed a purpose' : 'You turned a purpose off', granted: e.granted, who: e.name, at: e.recorded_at}))]
     .sort((a, b) => new Date(b.at) - new Date(a.at));
   return <>
-    <p className="soft lead-in">Your decisions and every change to your connections. Connections are kept for one year. For a purpose, only the latest choice is kept.</p>
+    <p className="soft lead-in log-intro">Your decisions and every change to your connections. Connections are kept for one year. For a purpose, only the latest choice is kept.</p>
     {away && <p role="alert" className="gc-alert notice"><span>Your connections cannot be shown right now, so they are missing here.</span></p>}
     {entries.length === 0 ? !away && data && <p className="empty">Nothing recorded yet.</p> : <ol className="plain log" aria-label="Recorded activity">
       {entries.map(e => <li key={e.key}><Mark granted={e.granted}/><div><strong>{e.title}</strong><span>{e.who}</span><time dateTime={e.at}>{moment(e.at)}</time></div></li>)}
@@ -251,7 +251,7 @@ function App() {
     </header>
     <main id="main" className={'gc-container content' + (view === 'connections' ? ' content--wide' : '')} tabIndex="-1">
       <div className="row"><h1 className="gc-title" id="view-title" tabIndex="-1">{title}</h1>{view !== 'about' && view !== 'connections' && <button type="button" className="gc-button gc-button--quiet" onClick={refresh} disabled={busy}>Refresh</button>}</div>
-      {view !== 'connections' && <p role="status" className="status">{busy ? 'Checking…' : message}</p>}
+      {view !== 'connections' && <p role="status" className={connected && view === 'activity' && !message ? 'sr-only' : 'status'}>{busy ? 'Checking…' : message}</p>}
       {error && <p role="alert" className="gc-alert" data-kind="negative">{error}</p>}
       {view === 'about' && <About preview={preview}/>}
       {view !== 'about' && !snapshot && !busy && <p className="empty">No permission is assumed while the service is unavailable.</p>}

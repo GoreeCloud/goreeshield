@@ -170,8 +170,12 @@ for (const colorScheme of ['light', 'dark']) {
 test('the line does not move when a person asks for less movement', async ({page, site}) => {
   await page.emulateMedia({reducedMotion: 'reduce'});
   await signIn(page, site);
-  const durations = await connection(page, 'Clock').locator('.line, .line *').evaluateAll(nodes => nodes.map(n => getComputedStyle(n).transitionDuration));
-  expect(new Set(durations.flatMap(d => d.split(', ')))).toEqual(new Set(['0s']));
+  // GoreeCloud UI leaves a hundredth of a millisecond, which nobody sees.
+  const longest = await connection(page, 'Clock').locator('.line, .line *').evaluateAll(nodes => Math.max(...nodes.flatMap(n => {
+    const style = getComputedStyle(n);
+    return [...style.transitionDuration.split(', '), ...style.transitionDelay.split(', ')].map(parseFloat);
+  })));
+  expect(longest).toBeLessThan(0.001);
 });
 
 test.describe('when Relay is not configured', () => {

@@ -4,20 +4,23 @@
 @media (prefers-color-scheme: dark) { .shell { --live: #5FD08A; --lit: #33553B; } }
 
 .soft { color: var(--gc-text-soft); }
-.lead-in { margin-block: var(--gc-space-1) 0; }
-.done { margin-block: var(--gc-space-3) 0; font-weight: 650; }
-.notice { margin-block: var(--gc-space-4) 0; }
+.shell .lead-in { margin-block: 6px 0; }
+.shell .log-intro { margin-block-end: 14px; }
+.shell .done { margin-block: var(--gc-space-3) 0; font-weight: 650; }
+.shell .notice { margin-block: var(--gc-space-4) 0; }
+.intro .lead { margin-block-start: 14px; padding-block-end: var(--gc-space-3); }
+.intro .count { font-size: var(--gc-type-heading); }
 .notice strong { color: var(--gc-warning); }
 
 .connections > li { padding-block: 18px 14px; border-block-end: 1px solid var(--gc-outline-soft); }
 .connections h2 { display: flex; justify-content: space-between; gap: var(--gc-space-3); margin-block-start: var(--gc-space-2); line-height: 1.3; }
 .connections h2 > span { min-inline-size: 0; overflow-wrap: anywhere; }
 .connections h2 > span:last-child { text-align: end; }
-.connection__choice > div > p { margin: 2px 0 0; color: var(--gc-text-soft); }
-.connection__choice { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--gc-space-3); }
-.connection__choice > div { min-inline-size: 0; }
-.connection__choice .gc-button { flex: none; min-inline-size: 94px; }
-.connection__choice .state { margin-block: var(--gc-space-3) var(--gc-space-3); color: var(--gc-text-soft); font-size: var(--gc-type-support); font-weight: 650; line-height: 1.35; }
+.connection__choice { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--gc-space-3); }
+.connection__choice > div { display: contents; }
+.connection__choice p { grid-column: 1 / -1; margin: 2px 0 var(--gc-space-2); color: var(--gc-text-soft); }
+.connection__choice .gc-button { min-inline-size: 94px; }
+.connection__choice .state { grid-column: 1; margin: 0; color: var(--gc-text-soft); font-size: var(--gc-type-support); font-weight: 650; line-height: 1.35; }
 .connection__choice .state[data-kind="on"] { color: var(--gc-positive); }
 .connection__choice .state[data-kind="waiting"] { color: var(--gc-warning); }
 .connection__choice .state[data-kind="paused"] { color: var(--gc-text); }
@@ -45,7 +48,8 @@
 
 .quiet { max-inline-size: 30rem; padding-block-start: var(--gc-space-6); }
 .quiet h2 { margin-block-start: var(--gc-space-8); }
-.quiet .gc-button { inline-size: 100%; margin-block: var(--gc-space-2); }
+.shell .quiet p { margin-block: var(--gc-space-2) 0; }
+.quiet .gc-button { inline-size: 100%; margin-block: var(--gc-space-5) var(--gc-space-2); }
 .rest { display: block; inline-size: min(358px, 100%); block-size: auto; }
 .rest__line { fill: none; stroke: var(--gc-outline-soft); stroke-width: 3; stroke-dasharray: 4 8; stroke-linecap: round; }
 .rest .far { fill: #43B874; stroke: #43B874; }
@@ -73,9 +77,13 @@
   .content--wide { max-inline-size: 1040px; }
   .connections > li { display: flex; align-items: center; gap: var(--gc-space-10); padding-block: 22px; }
   .connection__way, .connection__choice { flex: 1 1 0; min-inline-size: 0; }
-  .connection__choice { align-items: center; gap: var(--gc-space-5); }
-  .connection__choice > div > p:first-child { color: var(--gc-text); }
-  .connection__choice .state { margin-block: var(--gc-space-1) 0; }
+  .connection__choice { column-gap: var(--gc-space-5); }
+  .connection__choice > div { display: block; }
+  .connection__choice p:first-child { margin: 0; color: var(--gc-text); }
+  .connection__choice .state { margin-block-start: var(--gc-space-1); }
+  .intro { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; column-gap: var(--gc-space-6); padding-block-end: var(--gc-space-4); border-block-end: 1px solid var(--gc-outline-soft); }
+  .intro .lead { gap: var(--gc-space-4); margin: 0; padding: 0; border: 0; }
+  .intro .done, .intro .notice { flex: 1 0 100%; order: 3; }
   .connection__choice .gc-button { min-inline-size: 112px; }
   .line > img, .line__app, .line__place { inline-size: 52px; block-size: 52px; }
   .line__shield { inline-size: 44px; block-size: 50px; }
