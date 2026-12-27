@@ -25,6 +25,7 @@ import (
 
 	"github.com/GoreeCloud/goreeshield/internal/identity/issuertest"
 	"github.com/GoreeCloud/goreeshield/internal/relay"
+	"github.com/GoreeCloud/identity/integrations/oidc/accesstoken"
 )
 
 // realRelay is GoreeCloud Relay's own program with its own disposable database.
@@ -33,6 +34,8 @@ type realRelay struct {
 	dir, id string // private folder, container
 	url     string
 	roots   *x509.CertPool
+	program string
+	socket  string
 }
 
 func (r *realRelay) docker(stdin string, args ...string) string {
@@ -60,24 +63,21 @@ func (r *realRelay) put(name string, content []byte) {
 	}
 }
 
-func (r *realRelay) certificate() {
-	r.t.Helper()
+// newCertificate is for this computer only and ends within the hour.
+func newCertificate(t *testing.T) (public, private []byte) {
+	t.Helper()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
-		r.t.Fatal(err)
+		t.Fatal(err)
 	}
 	c := &x509.Certificate{SerialNumber: big.NewInt(1), NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour),
-		IPAddresses: []net.IP{net.IPv4(127, 0, 0, 1)}, IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageDigitalSignature | x509.KeyUsageCertSign}
+		DNSNames: []string{"localhost"}, IPAddresses: []net.IP{net.IPv4(127, 0, 0, 1)}, IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageDigitalSignature | x509.KeyUsageCertSign}
 	der, err := x509.CreateCertificate(rand.Reader, c, c, &key.PublicKey, key)
-	private, err2 := x509.MarshalPKCS8PrivateKey(key)
+	der2, err2 := x509.MarshalPKCS8PrivateKey(key)
 	if err != nil || err2 != nil {
-		r.t.Fatal(err, err2)
+		t.Fatal(err, err2)
 	}
-	public := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
-	r.put("tls.pem", public)
-	r.put("tls.key", pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: private}))
-	r.roots = x509.NewCertPool()
-	r.roots.AppendCertsFromPEM(public)
+	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der2})
 }
 
 func freeAddress(t *testing.T) string {
@@ -90,15 +90,15 @@ func freeAddress(t *testing.T) string {
 	return l.Addr().String()
 }
 
-// startRelay needs a checkout of GoreeCloud/relay, its built program and a pinned
+// newRelay needs a checkout of GoreeCloud/relay, its built program and a pinned
 // PostgreSQL image. The database has no network, only a socket in a new folder.
-func startRelay(t *testing.T, issuer *issuertest.Issuer) *realRelay {
+func newRelay(t *testing.T) *realRelay {
 	t.Helper()
 	source, program, image := os.Getenv("GOREESHIELD_RELAY_SOURCE"), os.Getenv("GOREESHIELD_RELAY_PROGRAM"), os.Getenv("GOREESHIELD_RELAY_POSTGRES")
 	if source == "" || program == "" || !strings.HasPrefix(image, "postgres@sha256:") {
 		t.Skip("set GOREESHIELD_RELAY_SOURCE, GOREESHIELD_RELAY_PROGRAM and GOREESHIELD_RELAY_POSTGRES to test with the real Relay")
 	}
-	r := &realRelay{t: t, dir: t.TempDir()}
+	r := &realRelay{t: t, dir: t.TempDir(), program: program}
 	socket, err := os.MkdirTemp("", "goreeshield-relay-")
 	if err == nil {
 		err = os.Chmod(socket, 0o777)
@@ -111,10 +111,9 @@ func startRelay(t *testing.T, issuer *issuertest.Issuer) *realRelay {
 			t.Error("socket folder not removed:", err)
 		}
 	})
+	r.socket = socket
 	name := make([]byte, 6)
-	key := make([]byte, 32)
 	_, _ = rand.Read(name)
-	_, _ = rand.Read(key)
 	r.id = r.docker("", "run", "-d", "--name", "goreeshield-relay-"+hex.EncodeToString(name), "--network", "none", "--memory", "256m", "--cpus", "1", "--pids-limit", "128",
 		"-v", socket+":/var/run/postgresql", "-e", "POSTGRES_HOST_AUTH_METHOD=trust", image, "-c", "listen_addresses=")
 	t.Cleanup(func() {
@@ -141,15 +140,25 @@ INSERT INTO relay.publisher_grant VALUES ('pub','urn:example:photos','home',true
 INSERT INTO relay.worker_grant VALUES ('work','home',true);
 INSERT INTO relay.operator_grant(principal,tenant,enabled) VALUES ('boss','home',true);
 INSERT INTO relay.consent_grant(principal,tenant,subject,enabled) VALUES ('people','home','*',true);`)
+	return r
+}
 
-	r.certificate()
-	r.put("identity.pem", pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: issuer.Certificate().Raw}))
+// start runs Relay's program for one Identity Space.
+func (r *realRelay) start(issuer string, certificate *x509.Certificate, api *accesstoken.ClientKey) {
+	t := r.t
+	t.Helper()
+	key := make([]byte, 32)
+	_, _ = rand.Read(key)
+	public, private := newCertificate(t)
+	r.put("tls.pem", public)
+	r.put("tls.key", private)
+	r.roots = x509.NewCertPool()
+	r.roots.AppendCertsFromPEM(public)
+	r.put("identity.pem", pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: certificate.Raw}))
 	r.put("in.key", []byte("whsec_"+base64.StdEncoding.EncodeToString(key)))
 	for _, login := range []string{"pub", "work", "people"} {
-		r.put(login+".db", []byte("host="+socket+" user="+login+" dbname=postgres sslmode=disable"))
+		r.put(login+".db", []byte("host="+r.socket+" user="+login+" dbname=postgres sslmode=disable"))
 	}
-	api := issuertest.NewKey(t)
-	issuer.Register(t, relay.Audience, api)
 	if err := api.Save(filepath.Join(r.dir, "api.pem")); err != nil {
 		t.Fatal(err)
 	}
@@ -159,14 +168,14 @@ INSERT INTO relay.consent_grant(principal,tenant,subject,enabled) VALUES ('peopl
 		"publishers": []object{{"name": "photos", "source": "urn:example:photos", "key_files": []string{"in.key"}, "database_url_file": "pub.db"}},
 		"tenants":    []object{{"name": "home", "database_url_file": "work.db"}},
 		"consent_api": object{"listen": consents, "tenant": "home", "database_url_file": "people.db",
-			"identity": object{"issuer": issuer.Space("personal"), "ca_file": "identity.pem", "key_file": "api.pem", "apps": []string{issuertest.WebApp}}}})
+			"identity": object{"issuer": issuer, "ca_file": "identity.pem", "key_file": "api.pem", "apps": []string{issuertest.WebApp}}}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	r.put("relay.json", config)
 	var log strings.Builder
 	ctx, stop := context.WithCancel(context.Background())
-	cmd := exec.CommandContext(ctx, program, "-config", filepath.Join(r.dir, "relay.json"))
+	cmd := exec.CommandContext(ctx, r.program, "-config", filepath.Join(r.dir, "relay.json"))
 	cmd.Stdout, cmd.Stderr = &log, &log
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
@@ -187,7 +196,20 @@ INSERT INTO relay.consent_grant(principal,tenant,subject,enabled) VALUES ('peopl
 		return response.StatusCode == http.StatusOK
 	})
 	r.url = "https://" + consents
-	return r
+}
+
+const notice = `{"app":"Photos","place":"Living room frame","place_kind":"frame","what":"New photos in the Family album","when":"Each time a photo is added","kept":"The frame decides"}`
+
+// offer arranges one connection for a person, as an operator does.
+func (r *realRelay) offer(person string) {
+	r.t.Helper()
+	r.sql("boss", `SELECT * FROM relay.operator_create('home','urn:example:photos','frame','`+person+`',ARRAY['example.created'],'https://frame.home.example/in',1,'`+notice+`');`)
+	r.sql("boss", "SELECT relay.operator_enable('home',(SELECT id FROM relay.operator_list('home',NULL,1)),true);")
+}
+
+func (r *realRelay) consent() string {
+	r.t.Helper()
+	return r.sql("postgres", "SELECT consent FROM relay.subscription;")
 }
 
 func eventually(t *testing.T, what string, ok func() bool) {
@@ -204,8 +226,10 @@ func eventually(t *testing.T, what string, ok func() bool) {
 // TestWithTheRealRelay checks that the client and the made-up Relay used by the
 // other tests agree with the real one.
 func TestWithTheRealRelay(t *testing.T) {
-	f := setup(t)
-	r := startRelay(t, f.issuer)
+	f, r := setup(t), newRelay(t)
+	api := issuertest.NewKey(t)
+	f.issuer.Register(t, relay.Audience, api)
+	r.start(f.issuer.Space("personal"), f.issuer.Certificate(), api)
 	c := f.config()
 	c.RelayURL, c.RelayCAs = r.url, r.roots
 	s, err := New(t.Context(), c)
@@ -215,10 +239,7 @@ func TestWithTheRealRelay(t *testing.T) {
 	s.store.now = func() time.Time { return time.Now().Add(f.clock) }
 	f.server = s
 
-	notice := `{"app":"Photos","place":"Living room frame","place_kind":"frame","what":"New photos in the Family album","when":"Each time a photo is added","kept":"The frame decides"}`
-	r.sql("boss", `SELECT * FROM relay.operator_create('home','urn:example:photos','frame','`+issuertest.People["alex"]+`',ARRAY['example.created'],'https://frame.home.example/in',1,'`+notice+`');`)
-	r.sql("boss", "SELECT relay.operator_enable('home',(SELECT id FROM relay.operator_list('home',NULL,1)),true);")
-	consent := func() string { return r.sql("postgres", "SELECT consent FROM relay.subscription;") }
+	r.offer(issuertest.People["alex"])
 	alex, blair := f.signedIn("alex"), f.signedIn("blair")
 
 	p := alex.connections("GET", "connections", "")
@@ -234,11 +255,11 @@ func TestWithTheRealRelay(t *testing.T) {
 		t.Fatal("blair sees somebody else's", p)
 	}
 	blair.api(409, "POST", "connections", choose(first, true))
-	if consent() != "f" {
+	if r.consent() != "f" {
 		t.Fatal("blair allowed for alex")
 	}
 	p = alex.connections("POST", "connections", choose(first, true))
-	if consent() != "t" || !p.Connections[0].Allowed || p.Activity[0].Event != "allowed" {
+	if r.consent() != "t" || !p.Connections[0].Allowed || p.Activity[0].Event != "allowed" {
 		t.Fatal(p)
 	}
 
@@ -252,17 +273,17 @@ func TestWithTheRealRelay(t *testing.T) {
 	revision := r.sql("postgres", "SELECT revision FROM relay.subscription;")
 	r.sql("boss", `SELECT * FROM relay.operator_update('home',`+id+`,`+revision+`,'`+issuertest.People["alex"]+`',ARRAY['example.created'],'https://frame.home.example/in',1,'`+strings.Replace(notice, "New photos", "All photos", 1)+`');`)
 	alex.api(409, "POST", "connections", choose(shown, true))
-	if p = alex.connections("GET", "connections", ""); consent() != "f" || p.Connections[0].Allowed || p.Connections[0].LastEvent != "changed" || p.Connections[0].What != "All photos in the Family album" {
+	if p = alex.connections("GET", "connections", ""); r.consent() != "f" || p.Connections[0].Allowed || p.Connections[0].LastEvent != "changed" || p.Connections[0].What != "All photos in the Family album" {
 		t.Fatal(p)
 	}
-	if p = alex.connections("POST", "connections", choose(p.Connections[0], true)); consent() != "t" {
+	if p = alex.connections("POST", "connections", choose(p.Connections[0], true)); r.consent() != "t" {
 		t.Fatal(p)
 	}
-	if p = alex.connections("POST", "connections", choose(shown, false)); consent() != "f" || p.Activity[0].Event != "withdrawn" {
+	if p = alex.connections("POST", "connections", choose(shown, false)); r.consent() != "f" || p.Activity[0].Event != "withdrawn" {
 		t.Fatal(p)
 	}
 	alex.connections("POST", "connections", choose(p.Connections[0], true))
-	if p = alex.connections("POST", "connections/withdraw-all", `{}`); consent() != "f" || p.Connections[0].Allowed {
+	if p = alex.connections("POST", "connections/withdraw-all", `{}`); r.consent() != "f" || p.Connections[0].Allowed {
 		t.Fatal(p)
 	}
 
@@ -270,7 +291,7 @@ func TestWithTheRealRelay(t *testing.T) {
 	alex.connections("POST", "connections", choose(p.Connections[0], true))
 	f.issuer.SetDown(true)
 	alex.api(503, "POST", "connections/withdraw-all", `{}`)
-	if consent() != "t" {
+	if r.consent() != "t" {
 		t.Fatal("changed while Identity could not be asked")
 	}
 	f.issuer.SetDown(false)

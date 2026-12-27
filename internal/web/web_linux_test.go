@@ -33,6 +33,7 @@ type fixture struct {
 	server *Server
 	root   string
 	clock  time.Duration
+	engine *x509.Certificate // of a real Identity engine, if one is used
 }
 
 func setup(t *testing.T) *fixture {
@@ -93,6 +94,9 @@ func (b *browser) send(method, address, body string, headers map[string]string) 
 	}
 	roots := b.f.issuer.Roots()
 	roots.AddCert(b.f.site.Certificate())
+	if b.f.engine != nil {
+		roots.AddCert(b.f.engine)
+	}
 	transport := b.f.site.Client().Transport.(*http.Transport).Clone()
 	transport.TLSClientConfig.RootCAs = roots
 	defer transport.CloseIdleConnections()

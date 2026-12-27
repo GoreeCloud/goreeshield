@@ -80,7 +80,10 @@ go run ./internal/web/demo "$PWD/web/dist" relay
 `TestWithTheRealRelay` runs Relay's own program with a disposable PostgreSQL and a
 made-up Identity. It is skipped unless `GOREESHIELD_RELAY_SOURCE` (a checkout),
 `GOREESHIELD_RELAY_PROGRAM` (built from it) and `GOREESHIELD_RELAY_POSTGRES` (a
-pinned `postgres@sha256:` image) are set. GitHub runs it for every change.
+pinned `postgres@sha256:` image) are set. `TestWithTheRealRelayAndIdentity` adds the
+engine behind GoreeCloud Identity from `GOREESHIELD_IDENTITY_IMAGE`, with real
+sign-ins and the records that Identity's own generator prints. GitHub runs both for
+every change.
 
 ## Limits
 
