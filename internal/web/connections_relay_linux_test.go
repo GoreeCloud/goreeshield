@@ -217,16 +217,17 @@ func TestWithTheRealRelay(t *testing.T) {
 
 	notice := `{"app":"Photos","place":"Living room frame","place_kind":"frame","what":"New photos in the Family album","when":"Each time a photo is added","kept":"The frame decides"}`
 	r.sql("boss", `SELECT * FROM relay.operator_create('home','urn:example:photos','frame','`+issuertest.People["alex"]+`',ARRAY['example.created'],'https://frame.home.example/in',1,'`+notice+`');`)
+	r.sql("boss", "SELECT relay.operator_enable('home',(SELECT id FROM relay.operator_list('home',NULL,1)),true);")
 	consent := func() string { return r.sql("postgres", "SELECT consent FROM relay.subscription;") }
 	alex, blair := f.signedIn("alex"), f.signedIn("blair")
 
 	p := alex.connections("GET", "connections", "")
-	if len(p.Connections) != 1 || len(p.Activity) != 1 || p.ActivityMore {
+	if len(p.Connections) != 1 || len(p.Activity) != 2 || p.ActivityMore {
 		t.Fatal(p)
 	}
 	first := p.Connections[0]
 	if first.App != "Photos" || first.Place != "Living room frame" || first.PlaceKind != "frame" || first.What != "New photos in the Family album" || first.When != "Each time a photo is added" ||
-		first.Kept != "The frame decides" || first.Destination != "frame.home.example" || !first.Described || first.Allowed || first.LastEvent != "requested" || first.KeptHours < 1 || p.Activity[0].Event != "requested" {
+		first.Kept != "The frame decides" || first.Destination != "frame.home.example" || !first.Described || first.Allowed || first.Paused || first.LastEvent != "requested" || first.KeptHours < 1 || p.Activity[1].Event != "requested" || p.Activity[0].Event != "resumed" {
 		t.Fatal(first, p.Activity)
 	}
 	if p := blair.connections("GET", "connections", ""); len(p.Connections) != 0 || len(p.Activity) != 0 {
