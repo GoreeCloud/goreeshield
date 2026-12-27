@@ -69,6 +69,8 @@ The [connection to GoreeCloud Identity](docs/identity-connection.md) verifies a 
 
 The [signed-in Privacy Center](docs/signed-in-privacy-center.md) puts the page behind **Sign in with Identity**. It is in development, uses made-up purposes and is not deployed. The [server package](deploy/README.md) installs and looks after it on one machine.
 
+[Connections](docs/connections.md) let a person see, allow and withdraw what their apps may send through [GoreeCloud Relay](https://github.com/GoreeCloud/relay). They are off unless configured and have only been used with made-up people.
+
 Run the development checks with Go 1.27.5: `go test -race ./...`, `go vet ./...`, and `GOOS=linux GOARCH=amd64 go build ./cmd/...`. The preview guide covers the browser tests. These checks do not establish installation, runtime integration or release acceptance.
 
 ## Verification standard
