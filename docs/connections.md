@@ -30,7 +30,8 @@ people and places.
 Relay keeps the permission and enforces it. GoreeShield stores nothing about
 connections: each page asks Relay for its current state. If Relay does not answer,
 the page says so, and what was allowed earlier may still be sent. Purposes under
-**Choices** keep working.
+**Choices** keep working. Only Identity can end a session: if Relay refuses a person,
+GoreeShield asks Identity before it signs them out.
 
 The contract is Relay's
 [management guide](https://github.com/GoreeCloud/relay/blob/main/docs/MANAGEMENT.md).

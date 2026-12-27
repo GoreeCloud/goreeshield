@@ -192,6 +192,36 @@ func TestChoicesWorkWithoutRelay(t *testing.T) {
 	}
 }
 
+func TestOnlyIdentityEndsASession(t *testing.T) {
+	f, _, _ := withRelay(t)
+	b := f.signedIn("alex")
+	b.connections("GET", "connections", "")
+	f.issuer.Disable("alex")
+	b.api(401, "POST", "connections/withdraw-all", `{}`)
+	if b.session().Mode != "signed-out" {
+		t.Fatal("still signed in")
+	}
+
+	// A Relay that accepts nobody does not sign anyone out.
+	f = setup(t)
+	asked := 0
+	r := relaytest.New(t, func(string, string) (string, bool) { asked++; return "", false })
+	c := f.config()
+	c.RelayURL, c.RelayCAs = r.URL, r.Roots()
+	s, err := New(t.Context(), c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.store.now = func() time.Time { return time.Now().Add(f.clock) }
+	f.server = s
+	b = f.signedIn("blair")
+	b.api(503, "GET", "connections", "")
+	b.allowed()
+	if asked != 2 {
+		t.Fatal("asked Relay", asked, "times")
+	}
+}
+
 func TestConnectionsAreOffUnlessConfigured(t *testing.T) {
 	f := setup(t)
 	b := f.signedIn("alex")

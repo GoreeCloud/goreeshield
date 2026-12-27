@@ -211,13 +211,27 @@ func (s *Server) connections(w http.ResponseWriter, r *http.Request, id string, 
 			}
 		}
 	}
-	token, err := s.relayToken(r.Context(), current)
-	if err == nil && act != nil {
-		err = act(r.Context(), token)
-	}
 	var out connectionsPage
-	if err == nil {
-		out, err = s.readConnections(r.Context(), token)
+	run := func() error {
+		token, err := s.relayToken(r.Context(), current)
+		if err == nil && act != nil {
+			if err = act(r.Context(), token); err == nil {
+				act = nil // never twice
+			}
+		}
+		if err == nil {
+			out, err = s.readConnections(r.Context(), token)
+		}
+		return err
+	}
+	err := run()
+	if errors.Is(err, relay.ErrRefused) {
+		// Perhaps the person is no longer signed in. Only Identity can say so, and a
+		// new token asks it. If it still accepts them, Relay's refusal signs nobody out.
+		current.mu.Lock()
+		current.relay = nil
+		current.mu.Unlock()
+		err = run()
 	}
 	switch {
 	case err == nil:
@@ -225,7 +239,6 @@ func (s *Server) connections(w http.ResponseWriter, r *http.Request, id string, 
 	case errors.Is(err, relay.ErrChanged):
 		s.fail(w, id, personal.ErrChanged)
 	case errors.Is(err, relay.ErrUnavailable):
-		// A refusal by Relay never signs anyone out. Their choices still work.
 		s.fail(w, id, personal.ErrUnavailable)
 	default:
 		s.fail(w, id, err)

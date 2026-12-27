@@ -11,6 +11,7 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -29,6 +30,8 @@ const (
 var (
 	ErrConfiguration = errors.New("invalid Relay address")
 	ErrUnavailable   = errors.New("Relay is unavailable")
+	// ErrRefused is also ErrUnavailable: Relay does not accept the token.
+	ErrRefused = fmt.Errorf("%w: sign-in refused", ErrUnavailable)
 	// ErrChanged: the connection is not what the person was shown, or no longer theirs.
 	ErrChanged = errors.New("the connection changed")
 )
@@ -118,6 +121,8 @@ func (c *Client) call(ctx context.Context, token, method, path string, body, out
 	case http.StatusOK:
 	case http.StatusNotFound, http.StatusConflict:
 		return ErrChanged
+	case http.StatusUnauthorized:
+		return ErrRefused
 	default:
 		return ErrUnavailable
 	}
