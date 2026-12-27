@@ -215,9 +215,8 @@ func TestWithTheRealRelayAndIdentity(t *testing.T) {
 
 	// Tokens that end at once: each call renews the right one, over and over.
 	e.admin("GET", "/family/clients?clientId=shield-web", 200, nil, &found)
-	client := found[0]
-	client["attributes"].(object)["access.token.lifespan"] = "10"
-	e.admin("PUT", "/family/clients/"+client["id"].(string), 204, client, nil)
+	app["attributes"].(object)["access.token.lifespan"] = "10"
+	e.admin("PUT", "/family/clients/"+found[0]["id"].(string), 204, app, nil)
 	short := f.signedInWithPassword("alex", e.secret+"alex")
 	for range 3 {
 		if p = short.connections("GET", "connections", ""); !p.Connections[0].Allowed {
