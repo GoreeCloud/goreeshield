@@ -101,6 +101,9 @@ func startEngine(t *testing.T, r *realRelay) *engine {
 	eventually(t, "the Identity engine", func() bool {
 		response, err := e.client.Get(e.base + "/realms/master")
 		if err != nil {
+			if state := r.docker("", "inspect", "-f", "{{.State.Running}}", id); state != "true" {
+				t.Fatal(r.docker("", "logs", "--tail", "20", id))
+			}
 			time.Sleep(time.Second)
 			return false
 		}
