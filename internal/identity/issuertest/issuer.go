@@ -122,12 +122,16 @@ func (i *Issuer) serve(w http.ResponseWriter, r *http.Request) {
 		out = jose.JSONWebKeySet{Keys: []jose.JSONWebKey{{Key: &i.key.PublicKey, KeyID: "current", Algorithm: "RS256", Use: "sig"}}}
 	case "introspect":
 		i.checks++
-		if !i.known(w, r, space, "shield-api") {
+		service := r.PostFormValue("client_id")
+		if service == WebApp || service == "" {
+			service = "shield-api" // an app cannot ask
+		}
+		if !i.known(w, r, space, service) {
 			return
 		}
 		var claims Claims
 		parsed, err := jwt.ParseSigned(r.PostFormValue("token"), []jose.SignatureAlgorithm{jose.RS256})
-		if err != nil || parsed.Claims(&i.key.PublicKey, &claims) != nil || i.revoked[fmt.Sprint(claims["jti"])] || i.revoked[fmt.Sprint(claims["sub"])] {
+		if err != nil || parsed.Claims(&i.key.PublicKey, &claims) != nil || i.revoked[fmt.Sprint(claims["jti"])] || i.revoked[fmt.Sprint(claims["sub"])] || !names(claims["aud"], service) {
 			out = Claims{"active": false}
 			break
 		}
@@ -273,6 +277,13 @@ func audience(scope string) any {
 		return names
 	}
 	return strings.Join(names, "")
+}
+
+// names reports whether aud includes service. Identity answers a service only
+// about tokens made for it.
+func names(aud any, service string) bool {
+	list, ok := aud.([]any)
+	return aud == service || ok && slices.Contains(list, any(service))
 }
 
 // Person returns whom a live token names, if it is for exactly this service and
