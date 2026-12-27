@@ -128,7 +128,7 @@ test('activity shows choices and connections together', async ({page, site}) => 
   await page.getByRole('dialog').getByRole('button', {name: 'Allow'}).click();
   await page.getByRole('link', {name: 'Activity'}).click();
   const entries = page.getByRole('list', {name: 'Recorded activity'}).getByRole('listitem');
-  await expect(entries).toHaveCount(9);
+  await expect(entries).toHaveCount(10);
   await expect(entries.nth(0)).toContainText('You allowed a purpose');
   await expect(entries.nth(1)).toContainText('New request, switched off');
   await expect(entries.nth(1)).toContainText('Photos to Living room frame');

@@ -68,7 +68,7 @@ func TestPeopleDecideAboutTheirOwnConnections(t *testing.T) {
 		t.Fatal("the page is not told about connections")
 	}
 	p := alex.connections("GET", "connections", "")
-	if len(p.Connections) != 4 || len(p.Activity) != 8 || p.ActivityMore {
+	if len(p.Connections) != 4 || len(p.Activity) != 9 || p.ActivityMore {
 		t.Fatal(p)
 	}
 	photos, memos := p.Connections[0], p.Connections[2]
@@ -220,7 +220,7 @@ func TestConnectionRequestsAreProtected(t *testing.T) {
 		}
 	}
 	b.api(405, "GET", "connections/withdraw-all", "")
-	b.api(405, "DELETE", "connections", "")
+	b.api(403, "DELETE", "connections", "") // no origin
 	b.api(404, "GET", "connections/1", "")
 	if r.Calls() != before {
 		t.Error("a refused request reached Relay")
