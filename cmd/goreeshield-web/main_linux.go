@@ -49,6 +49,9 @@ type settings struct {
 	Services map[string][]string `json:"services"`
 	// Optional: programs that may ask since when a purpose is off, to delete data.
 	Deleters map[string][]string `json:"deleters"`
+	// Optional: where GoreeCloud Relay's consent API answers, and who signed its certificate.
+	RelayURL string `json:"relay_url"`
+	RelayCA  string `json:"relay_ca"`
 }
 
 func readFile(path string, private bool) ([]byte, error) {
@@ -133,7 +136,7 @@ func load(path string) (settings, web.Config, error) {
 	if err != nil {
 		return s, web.Config{}, err
 	}
-	c := web.Config{PublicURL: s.PublicURL, Issuer: s.Issuer, ClientID: s.ClientID, Instance: s.Instance, Directory: s.DataDirectory, Services: s.Services, Deleters: s.Deleters}
+	c := web.Config{PublicURL: s.PublicURL, Issuer: s.Issuer, ClientID: s.ClientID, Instance: s.Instance, Directory: s.DataDirectory, Services: s.Services, Deleters: s.Deleters, RelayURL: s.RelayURL}
 	if c.ClientKey, err = clientKey(s.ClientKeyFile); err != nil {
 		return s, web.Config{}, err
 	}
@@ -148,6 +151,13 @@ func load(path string) (settings, web.Config, error) {
 		c.RootCAs = x509.NewCertPool()
 		if err != nil || !c.RootCAs.AppendCertsFromPEM(pem) {
 			return s, web.Config{}, errors.New("issuer_ca is not a certificate file")
+		}
+	}
+	if s.RelayCA != "" {
+		pem, err := readFile(s.RelayCA, false)
+		c.RelayCAs = x509.NewCertPool()
+		if err != nil || s.RelayURL == "" || !c.RelayCAs.AppendCertsFromPEM(pem) {
+			return s, web.Config{}, errors.New("relay_ca is not a certificate file, or relay_url is missing")
 		}
 	}
 	if c.Files, err = webui.Load(s.Assets); err != nil {

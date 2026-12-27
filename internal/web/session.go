@@ -43,8 +43,9 @@ type session struct {
 	began, active time.Time // guarded by store.mu
 	limit         *rate.Limiter
 
-	mu    sync.Mutex // guards token, and serializes refreshes
-	token *oauth2.Token
+	mu    sync.Mutex    // guards the tokens, and serializes refreshes
+	token *oauth2.Token // for GoreeShield; also holds the refresh token
+	relay *oauth2.Token // for GoreeCloud Relay only
 }
 
 // store keeps everything in memory, so a restart signs everybody out. Only a
