@@ -16,6 +16,15 @@ type Purpose struct {
 
 var declaredPurposes = []Purpose{
 	{
+		ID:            "synthetic-documentor-metadata-status",
+		Name:          "Demonstration document metadata status",
+		Notice:        "Allow a fixed synthetic local document metadata check. No personal document or live account data is processed.",
+		Data:          "Synthetic aggregate metadata compliance state and observation time only",
+		Recipient:     "Local Mesh development status fixture only",
+		Retention:     "No raw receipt, document content, paths, digests, or metadata values retained or exported",
+		NoticeVersion: "1",
+	},
+	{
 		ID:            "demo-local-metrics",
 		Name:          "Demonstration local metrics",
 		Notice:        "Allow a synthetic local-only metrics example. This prototype does not collect or transmit metrics.",
